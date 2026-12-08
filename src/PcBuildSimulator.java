@@ -122,16 +122,8 @@ private void setupPlayer() {
             System.out.println();
             System.out.println("  Choose your " + Build.TYPE_NAMES[slot].toUpperCase()
                     + "   (Budget left: " + GameUtil.formatMoney(build.getRemaining()) + ")");
-            System.out.printf("  %-4s %-12s %-22s %-24s %14s%n", "No.", "Brand", "Name", "Details", "Price");
-            System.out.println("  " + GameUtil.repeat('-', 80));
-            for (int i = 0; i < options.length; i++) {
-                Part p = options[i];
-                String prefix = p.getType() + ": " + p.getBrand() + " " + p.getName();
-                String details = p.describe().substring(prefix.length()).trim();
-                System.out.printf("  %-4s %-12s %-22s %-24s %14s%n",
-                        (i + 1) + ".", p.getBrand(), p.getName(), details,
-                        GameUtil.formatMoney(p.getPrice()));
-            }
+            printShopTable(options);
+            System.out.println();
             int pick = GameUtil.readInt(input, "Choose a part (0 = back to menu): ", 0, options.length);
             if (pick == 0) {
                 return false;
@@ -149,6 +141,126 @@ private void setupPlayer() {
                         + ". Part not added.");
             }
         }
+    }
+
+    // ---------- LAYOUT ONLY: the shop table (each part type has its own columns) ----------
+    private void printShopTable(Part[] options) {
+        String[] titles = columnTitles(options[0]);
+        int cols = titles.length + 4;                       // No. + Brand + Name + details + Price
+        String[][] rows = new String[options.length + 1][cols];
+
+        rows[0][0] = "No.";
+        rows[0][1] = "Brand";
+        rows[0][2] = "Name";
+        for (int c = 0; c < titles.length; c++) {
+            rows[0][3 + c] = titles[c];
+        }
+        rows[0][cols - 1] = "Price";
+
+        for (int i = 0; i < options.length; i++) {
+            Part p = options[i];
+            String[] values = columnValues(p);
+            rows[i + 1][0] = (i + 1) + ".";
+            rows[i + 1][1] = p.getBrand();
+            rows[i + 1][2] = p.getName();
+            for (int c = 0; c < values.length; c++) {
+                rows[i + 1][3 + c] = values[c];
+            }
+            rows[i + 1][cols - 1] = GameUtil.formatMoney(p.getPrice());
+        }
+
+        int[] widths = new int[cols];
+        int total = 2 * (cols - 1);
+        for (int c = 0; c < cols; c++) {
+            for (String[] row : rows) {
+                widths[c] = Math.max(widths[c], row[c].length());
+            }
+            total += widths[c];
+        }
+
+        printRow(rows[0], widths);
+        System.out.println("  " + GameUtil.repeat('-', total));
+        for (int i = 1; i < rows.length; i++) {
+            printRow(rows[i], widths);
+        }
+    }
+
+    private void printRow(String[] row, int[] widths) {
+        StringBuilder sb = new StringBuilder("  ");
+        int last = row.length - 1;
+        for (int c = 0; c < row.length; c++) {
+            String format = (c == last) ? "%" + widths[c] + "s" : "%-" + widths[c] + "s";
+            sb.append(String.format(format, row[c]));
+            if (c < last) {
+                sb.append("  ");
+            }
+        }
+        System.out.println(sb);
+    }
+
+    private String yesNo(boolean value) {
+        return value ? "Yes" : "No";
+    }
+
+    private String[] columnTitles(Part p) {
+        if (p instanceof CPU)        return new String[] {"Cores", "Threads", "Socket", "Watts"};
+        if (p instanceof Motherboard) return new String[] {"Socket", "RAM Type", "Form Factor"};
+        if (p instanceof RAM)        return new String[] {"Size", "RAM Type", "Speed", "RGB", "Quality"};
+        if (p instanceof GPU)        return new String[] {"VRAM", "Watts"};
+        if (p instanceof Storage)    return new String[] {"Size", "NVMe", "Quality"};
+        if (p instanceof CPUCooler)  return new String[] {"Sockets", "Cooling", "Airflow", "RGB"};
+        if (p instanceof PSU)        return new String[] {"Wattage", "Quality"};
+        if (p instanceof PCCase)     return new String[] {"Case Size", "Max Board", "Airflow", "RGB"};
+        if (p instanceof Monitor)    return new String[] {"Size", "Refresh", "Quality"};
+        if (p instanceof Mouse)      return new String[] {"DPI", "Quality", "RGB"};
+        return new String[] {"Mechanical", "Quality", "RGB"};                        // Keyboard
+    }
+
+    private String[] columnValues(Part p) {
+        if (p instanceof CPU) {
+            CPU x = (CPU) p;
+            return new String[] {String.valueOf(x.getCores()), String.valueOf(x.getThreads()),
+                    x.getSocket(), x.getWatts() + "W"};
+        }
+        if (p instanceof Motherboard) {
+            Motherboard x = (Motherboard) p;
+            return new String[] {x.getSocket(), x.getRamType(), x.getFormFactor()};
+        }
+        if (p instanceof RAM) {
+            RAM x = (RAM) p;
+            return new String[] {x.getSizeGb() + "GB", x.getRamType(), x.getSpeedMhz() + "MHz",
+                    yesNo(x.isRgb()), x.getQuality() + "/10"};
+        }
+        if (p instanceof GPU) {
+            GPU x = (GPU) p;
+            return new String[] {x.getVramGb() + "GB", x.getWatts() + "W"};
+        }
+        if (p instanceof Storage) {
+            Storage x = (Storage) p;
+            return new String[] {x.getSizeGb() + "GB", yesNo(x.isNvme()), x.getQuality() + "/10"};
+        }
+        if (p instanceof CPUCooler) {
+            CPUCooler x = (CPUCooler) p;
+            return new String[] {x.getSockets(), x.getWatts() + "W", x.getAirflow() + "/10", yesNo(x.isRgb())};
+        }
+        if (p instanceof PSU) {
+            PSU x = (PSU) p;
+            return new String[] {x.getWattage() + "W", x.getQuality() + "/10"};
+        }
+        if (p instanceof PCCase) {
+            PCCase x = (PCCase) p;
+            return new String[] {x.getFormFactor(), x.getMaxForm(), x.getAirflow() + "/10", yesNo(x.isRgb())};
+        }
+        if (p instanceof Monitor) {
+            Monitor x = (Monitor) p;
+            return new String[] {x.getSizeInch() + "in", x.getRefreshHz() + "Hz", x.getQuality() + "/10"};
+        }
+        if (p instanceof Mouse) {
+            Mouse x = (Mouse) p;
+            return new String[] {String.valueOf(x.getDpi()), x.getQuality() + "/10", yesNo(x.isRgb())};
+        }
+        Keyboard x = (Keyboard) p;
+        return new String[] {yesNo(x.isMechanical()), x.getQuality() + "/10", yesNo(x.isRgb())};
     }
 
     private int nextEmptySlot(int current) {
@@ -593,6 +705,8 @@ class PCCase extends Part {
     }
 
     public String getFormFactor() { return formFactor; }
+    public String getMaxForm()    { return maxForm; }
+    public int getAirflow()       { return airflow; }
     public boolean isRgb()        { return rgb; }
 
     public boolean canFit(String boardForm) {
@@ -636,6 +750,9 @@ class Monitor extends Peripheral {
         this.refreshHz = refreshHz;
     }
 
+    public int getSizeInch()  { return sizeInch; }
+    public int getRefreshHz() { return refreshHz; }
+
     @Override
     public String getType() { return "Monitor"; }
 
@@ -662,8 +779,10 @@ class CPUCooler extends Part {
         this.rgb = rgb;
     }
 
-    public int getWatts()   { return watts; }
-    public boolean isRgb()  { return rgb; }
+    public String getSockets() { return sockets; }
+    public int getWatts()      { return watts; }
+    public int getAirflow()    { return airflow; }
+    public boolean isRgb()     { return rgb; }
 
     /** Checks if this cooler works with the CPU. */
     public void check(CPU cpu) throws IncompatibleException {
@@ -732,6 +851,7 @@ class Mouse extends Peripheral {
         this.rgb = rgb;
     }
 
+    public int getDpi()    { return dpi; }
     public boolean isRgb() { return rgb; }
 
     @Override
@@ -832,7 +952,7 @@ class Build {
     public static final int TOTAL_SLOTS = 11;
     public static final String[] TYPE_NAMES = {
         "CPU", "Motherboard", "RAM", "GPU", "Storage",
-        "PSU", "Case", "Monitor", "Mouse", "Keyboard", "Cpu Cooler"
+        "PSU", "Case", "Monitor", "Mouse", "Keyboard", "CPU Cooler"
     };
 
     private Part[] slots = new Part[TOTAL_SLOTS];            // Part[] can hold any child class
