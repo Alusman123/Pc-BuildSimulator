@@ -3,12 +3,12 @@ import java.util.Scanner;
 
 public class PcBuildSimulator {
 
-    private Scanner input = new Scanner(System.in);   // instance variable
+    private Scanner input = new Scanner(System.in);
     private Player player;
     private Build build;
 
     public static void main(String[] args) {
-        PcBuildSimulator game = new PcBuildSimulator();      // a static method cannot call start() without an object
+        PcBuildSimulator game = new PcBuildSimulator();
         game.start();
     }
 
@@ -28,14 +28,14 @@ public class PcBuildSimulator {
                     showBuild();
                     break;
                 case 3:
-                    running = !finishBuild();         // true only when the build is complete
+                    running = !finishBuild();
                     break;
                 case 4:
                     System.out.println("Solid yung Build Bossing!!, " + player.getName() + "!");
                     running = false;
                     break;
                 default:
-                    ConceptDemo.run();                // hidden option 5 (not shown in the menu)
+                    ConceptDemo.run();
                     break;
             }
         }
@@ -46,8 +46,8 @@ private void setupPlayer() {
     String name = input.nextLine().trim();
     System.out.println("-->");
 
-    final double MIN_BUDGET = 10000;   // change this to your cheapest possible build
-    final double MAX_BUDGET = 95000;   // budget limit
+    final double MIN_BUDGET = 10000;
+    final double MAX_BUDGET = 95000;
     double budget = 0;
     boolean valid = false;
 
@@ -93,7 +93,6 @@ private void setupPlayer() {
         System.out.println("  4. Quit");
     }
 
-    // ---------- Pick a part -> Compatible? -> Within budget? -> Add ----------
      private void pickPart() {
         GameUtil.line("PICK A PART");
         for (int i = 0; i < Build.TOTAL_SLOTS; i++) {
@@ -107,11 +106,10 @@ private void setupPlayer() {
         }
         int slot = type - 1;
 
-        // keeps asking for the next part automatically until all 10 are chosen
         while (slot < Build.TOTAL_SLOTS) {
             boolean added = chooseForSlot(slot);
             if (!added) {
-                return;                                  // player typed 0 -> back to main menu
+                return;
             }
             slot = nextEmptySlot(slot);
         }
@@ -154,7 +152,6 @@ private void setupPlayer() {
         }
     }
 
-    // ---------- Find the next part that is still empty ----------
     private int nextEmptySlot(int current) {
         for (int i = current + 1; i < Build.TOTAL_SLOTS; i++) {
             if (build.getPart(i) == null) {
@@ -209,26 +206,18 @@ private void setupPlayer() {
     }
 }
 
-// ============ Priced ============
-/** MODULE: Interfaces - an interface can contain overloaded methods. */
 interface Priced {
     double getPrice();
     double getPrice(double discountRate);   // overloaded abstract method
 }
 
-// ============ Describable ============
-/** MODULE: Interfaces - methods are implicitly public and abstract. */
 interface Describable {
     String describe();
 }
 
-// ============ Sellable ============
-/** MODULE: Interfaces - an interface can extend TWO interfaces (Rules in Inheriting an Interface). */
 interface Sellable extends Priced, Describable {
 }
 
-// ============ Rateable ============
-/** MODULE: Interfaces - constant, abstract method, default method, static method. */
 interface Rateable {
     int MAX_SCORE = 100;                    // implicitly public static final
 
