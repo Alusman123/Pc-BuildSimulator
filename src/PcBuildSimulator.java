@@ -29,7 +29,7 @@ public class PcBuildSimulator {
                     break;
                 case 3:
                     running = !finishBuild();
-                    break;
+                    break;            
                 case 4:
                     System.out.println("Solid yung Build Bossing!!, " + player.getName() + "!");
                     running = false;
@@ -112,7 +112,7 @@ private void setupPlayer() {
             }
             slot = nextEmptySlot(slot);
         }
-        System.out.println("\n  All 10 parts are chosen! Pick 3. Done Building to see your score.");
+        System.out.println("\n  All " + Build.TOTAL_SLOTS + " parts are chosen! Pick 3. Done Building to see your score.");
     }
 
 
@@ -382,15 +382,18 @@ class CPU extends PoweredPart {
 
     private String socket;
     private int cores;
+    private int threads;
 
-    public CPU(String name, double price, String brand, String socket, int cores, int watts) {
+    public CPU(String name, double price, String brand, String socket, int cores,int threads, int watts) {
         super(name, price, brand, watts);
         this.socket = socket;
         this.cores = cores;
+        this.threads = threads;
     }
 
     public String getSocket() { return socket; }
     public int getCores()     { return cores; }
+    public int getThreads()   { return threads; }
 
     @Override
     public String getType() { return "CPU"; }
@@ -400,18 +403,20 @@ class CPU extends PoweredPart {
 
     @Override
     protected String extraInfo() {
-        return " " + cores + "-core " + socket + super.extraInfo();
+        return " " + cores + "-core " + threads + "-thread " + socket + super.extraInfo();
     }
 
     @Override
-    public void checkCompatibility(Part other) throws IncompatibleException {
-        if (other instanceof Motherboard) {
-            Motherboard board = (Motherboard) other;     // downcasting
-            if (!socket.equals(board.getSocket())) {
-                throw new IncompatibleException("CPU socket " + socket
-                        + " does not fit motherboard socket " + board.getSocket() + ".");
-            }
+public void checkCompatibility(Part other) throws IncompatibleException {
+    if (other instanceof Motherboard) {
+        Motherboard board = (Motherboard) other;
+        if (!socket.equals(board.getSocket())) {
+            throw new IncompatibleException("CPU socket " + socket
+                    + " does not fit motherboard socket " + board.getSocket() + ".");
         }
+    } else if (other instanceof CPUCooler) {
+        ((CPUCooler) other).check(this);
+    }
     }
 }
 
@@ -472,26 +477,40 @@ class RAM extends Part {
 
     private String ramType;     // DDR4 or DDR5
     private int sizeGb;
-
-    public RAM(String name, double price, String brand, String ramType, int sizeGb) {
+    private int speedMhz;
+    private boolean rgb;
+    private int quality;
+ 
+        public RAM(String name, double price, String brand, String ramType, int sizeGb,
+               int speedMhz, boolean rgb, int quality) {
         super(name, price, brand);
         this.ramType = ramType;
         this.sizeGb = sizeGb;
+        this.speedMhz = speedMhz;
+        this.rgb = rgb;
+        this.quality = quality;
     }
 
     public String getRamType() { return ramType; }
     public int getSizeGb()     { return sizeGb; }
+    public int getSpeedMhz()   { return speedMhz; }
+    public boolean isRgb()     { return rgb; }
+    public int getQuality()   { return quality; }
+    
 
     @Override
     public String getType() { return "RAM"; }
+    
 
     @Override
     public int getScore() {
-        return Rateable.clamp(sizeGb * 2 + (ramType.equals("DDR5") ? 20 : 10));
+        return Rateable.clamp(sizeGb * 2 + quality * 3 + speedMhz / 500);
     }
 
     @Override
-    protected String extraInfo() { return " " + sizeGb + "GB " + ramType; }
+    protected String extraInfo() {
+        return " " + sizeGb + "GB " + ramType + "-" + speedMhz + (rgb ? " RGB" : "");
+    }
 
     @Override
     public void checkCompatibility(Part other) throws IncompatibleException {
@@ -522,7 +541,6 @@ class GPU extends PoweredPart {
     @Override
     public int getScore() { return Rateable.clamp(vramGb * 8 + getWatts() / 5); }
 
-    /** MODULE: Method overriding using super.describe() to reuse the parent's version. */
     @Override
     public String describe() {
         return super.describe() + " | " + vramGb + "GB VRAM";
@@ -533,61 +551,49 @@ class Storage extends Part {
 
     private int sizeGb;
     private boolean nvme;
+    private int quality;        // 1 to 10
 
-    public Storage(String name, double price, String brand, int sizeGb, boolean nvme) {
+    public Storage(String name, double price, String brand, int sizeGb, boolean nvme, int quality) {
         super(name, price, brand);
         this.sizeGb = sizeGb;
         this.nvme = nvme;
+        this.quality = quality;
     }
 
-    public int getSizeGb() { return sizeGb; }
+    public int getSizeGb()  { return sizeGb; }
     public boolean isNvme() { return nvme; }
+    public int getQuality() { return quality; }
 
     @Override
     public String getType() { return "Storage"; }
 
     @Override
-    public int getScore() { return Rateable.clamp(sizeGb / 20 + (nvme ? 10 : 0)); }
-
-    @Override
-    protected String extraInfo() { return " " + sizeGb + "GB " + (nvme ? "NVMe" : "SATA SSD"); }
-}
-
-final class PSU extends Part {
-
-    private int wattage;
-
-    public PSU(String name, double price, String brand, int wattage) {
-        super(name, price, brand);
-        this.wattage = wattage;
-    }
-
-    public int getWattage() { return wattage; }
-
-    public boolean canSupply(int neededWatts) {
-        return wattage >= neededWatts;
+    public int getScore() {
+        return Rateable.clamp(sizeGb / 40 + (nvme ? 15 : 0) + quality * 3);
     }
 
     @Override
-    public String getType() { return "PSU"; }
-
-    @Override
-    public int getScore() { return Rateable.clamp(wattage / 10); }
-
-    @Override
-    protected String extraInfo() { return " " + wattage + "W"; }
+    protected String extraInfo() { return " " + sizeGb + "GB " + (nvme ? "NVMe" : "SATA"); }
 }
 
 class PCCase extends Part {
 
+    private String formFactor;  // case size: "Micro Tower" or "Mid Tower"
     private String maxForm;     // biggest board it fits: "ATX" or "mATX"
     private int airflow;        // 1 to 10
+    private boolean rgb;
 
-    public PCCase(String name, double price, String brand, String maxForm, int airflow) {
+    public PCCase(String name, double price, String brand, String formFactor,
+                  String maxForm, int airflow, boolean rgb) {
         super(name, price, brand);
+        this.formFactor = formFactor;
         this.maxForm = maxForm;
         this.airflow = airflow;
+        this.rgb = rgb;
     }
+
+    public String getFormFactor() { return formFactor; }
+    public boolean isRgb()        { return rgb; }
 
     public boolean canFit(String boardForm) {
         if (boardForm.equals("ATX")) {
@@ -603,7 +609,9 @@ class PCCase extends Part {
     public int getScore() { return Rateable.clamp(airflow * 10); }
 
     @Override
-    protected String extraInfo() { return " up to " + maxForm; }
+    protected String extraInfo() {
+        return " " + formFactor + " up to " + maxForm + (rgb ? " RGB" : "");
+    }
 
     @Override
     public void checkCompatibility(Part other) throws IncompatibleException {
@@ -638,14 +646,93 @@ class Monitor extends Peripheral {
     protected String extraInfo() { return " " + sizeInch + "in " + refreshHz + "Hz"; }
 }
 
+class CPUCooler extends Part {
+
+    private String sockets;     // supported sockets, example "AM4/AM5/LGA1700"
+    private int watts;          // how much CPU heat it can cool
+    private int airflow;        // 1 to 10
+    private boolean rgb;
+
+    public CPUCooler(String name, double price, String brand, String sockets,
+                     int watts, int airflow, boolean rgb) {
+        super(name, price, brand);
+        this.sockets = sockets;
+        this.watts = watts;
+        this.airflow = airflow;
+        this.rgb = rgb;
+    }
+
+    public int getWatts()   { return watts; }
+    public boolean isRgb()  { return rgb; }
+
+    /** Checks if this cooler works with the CPU. */
+    public void check(CPU cpu) throws IncompatibleException {
+        if (!sockets.contains(cpu.getSocket())) {
+            throw new IncompatibleException("This cooler does not support socket " + cpu.getSocket() + ".");
+        }
+        if (watts < cpu.getWatts()) {
+            throw new IncompatibleException("Cooler is too weak: it handles " + watts
+                    + "W but the CPU makes " + cpu.getWatts() + "W of heat.");
+        }
+    }
+
+    @Override
+    public String getType() { return "CPU Cooler"; }
+
+    @Override
+    public int getScore() { return Rateable.clamp(airflow * 9 + (rgb ? 5 : 0)); }
+
+    @Override
+    protected String extraInfo() { return " " + watts + "W cooling" + (rgb ? " RGB" : ""); }
+
+    @Override
+    public void checkCompatibility(Part other) throws IncompatibleException {
+        if (other instanceof CPU) {
+            check((CPU) other);
+        }
+    }
+}
+
+final class PSU extends Part {
+
+    private int wattage;
+    private int quality;        // 1 to 10
+
+    public PSU(String name, double price, String brand, int wattage, int quality) {
+        super(name, price, brand);
+        this.wattage = wattage;
+        this.quality = quality;
+    }
+
+    public int getWattage() { return wattage; }
+    public int getQuality() { return quality; }
+
+    public boolean canSupply(int neededWatts) {
+        return wattage >= neededWatts;
+    }
+
+    @Override
+    public String getType() { return "PSU"; }
+
+    @Override
+    public int getScore() { return Rateable.clamp(wattage / 20 + quality * 5); }
+
+    @Override
+    protected String extraInfo() { return " " + wattage + "W"; }
+}
+
 class Mouse extends Peripheral {
 
     private int dpi;
+    private boolean rgb;
 
-    public Mouse(String name, double price, String brand, int quality, int dpi) {
+    public Mouse(String name, double price, String brand, int quality, int dpi, boolean rgb) {
         super(name, price, brand, quality);
         this.dpi = dpi;
+        this.rgb = rgb;
     }
+
+    public boolean isRgb() { return rgb; }
 
     @Override
     public String getType() { return "Mouse"; }
@@ -654,19 +741,22 @@ class Mouse extends Peripheral {
     public int getScore() { return Rateable.clamp(getQuality() * 10); }
 
     @Override
-    protected String extraInfo() { return " " + dpi + " DPI"; }
+    protected String extraInfo() { return " " + dpi + " DPI" + (rgb ? " RGB" : ""); }
 }
 
 class Keyboard extends Peripheral {
 
     private boolean mechanical;
+    private boolean rgb;
 
-    public Keyboard(String name, double price, String brand, int quality, boolean mechanical) {
+    public Keyboard(String name, double price, String brand, int quality, boolean mechanical, boolean rgb) {
         super(name, price, brand, quality);
         this.mechanical = mechanical;
+        this.rgb = rgb;
     }
 
     public boolean isMechanical() { return mechanical; }
+    public boolean isRgb()        { return rgb; }
 
     @Override
     public String getType() { return "Keyboard"; }
@@ -675,7 +765,9 @@ class Keyboard extends Peripheral {
     public int getScore() { return Rateable.clamp(getQuality() * 10 + (mechanical ? 5 : 0)); }
 
     @Override
-    protected String extraInfo() { return mechanical ? " Mechanical" : " Membrane"; }
+    protected String extraInfo() {
+        return (mechanical ? " Mechanical" : " Membrane") + (rgb ? " RGB" : "");
+    }
 }
 
 class Player {
@@ -737,10 +829,10 @@ final class BuildScore {
 
 class Build {
 
-    public static final int TOTAL_SLOTS = 10;
+    public static final int TOTAL_SLOTS = 11;
     public static final String[] TYPE_NAMES = {
         "CPU", "Motherboard", "RAM", "GPU", "Storage",
-        "PSU", "Case", "Monitor", "Mouse", "Keyboard"
+        "PSU", "Case", "Monitor", "Mouse", "Keyboard", "Cpu Cooler"
     };
 
     private Part[] slots = new Part[TOTAL_SLOTS];            // Part[] can hold any child class
@@ -857,40 +949,42 @@ final class Catalog {
         switch (type) {
             case 0:
                 return new Part[] {
-                    new CPU("Core i3-12100F", 4500, "Intel", "LGA1700", 4, 58),
-                    new CPU("Ryzen 5 5500", 4800, "AMD", "AM4", 6, 65),
-                    new CPU("Ryzen 5 5600", 5500, "AMD", "AM4", 6, 65),
-                    new CPU("Core i5-12400F", 7500, "Intel", "LGA1700", 6, 65),
-                    new CPU("Ryzen 7 5700X", 9500, "AMD", "AM4", 8, 65),
-                    new CPU("Core i5-13400F", 10500, "Intel", "LGA1700", 10, 65),
-                    new CPU("Intel Core i5-4590", 1500, "Intel", "LGA1150", 4, 84),
-                    new CPU("Ryzen 5 7600", 11500, "AMD", "AM5", 6, 65),
-                    new CPU("Ryzen 7 7700", 16500, "AMD", "AM5", 8, 65),
-                    new CPU("Ryzen 7 7800X3D", 24500, "AMD", "AM5", 8, 120)
+                   new CPU("Core i3-12100F", 4800, "Intel", "LGA1700", 4, 8, 58),
+                   new CPU("Ryzen 5 5500", 4500, "AMD", "AM4", 6, 12, 65),
+                   new CPU("Ryzen 5 5600", 5800, "AMD", "AM4", 6, 12, 65),
+                   new CPU("Core i5-12400F", 7500, "Intel", "LGA1700", 6, 12, 65),
+                   new CPU("Ryzen 5 7500F", 8800, "AMD", "AM5", 6, 12, 65),
+                   new CPU("Ryzen 7 5700X", 9000, "AMD", "AM4", 8, 16, 65),
+                   new CPU("Core i5-13400F", 11000, "Intel", "LGA1700", 10, 16, 65),
+                   new CPU("Ryzen 5 7600", 11500, "AMD", "AM5", 6, 12, 65),
+                   new CPU("Ryzen 7 7700", 15500, "AMD", "AM5", 8, 16, 65),
+                   new CPU("Ryzen 7 7800X3D", 18650, "AMD", "AM5", 8, 16, 120)
                 };
             case 1:
                 return new Part[] {
-                    new Motherboard("A520M-HDV", 3500, "ASRock", "AM4", "DDR4", "mATX"),
-                    new Motherboard("H610M-K D4", 4300, "ASUS", "LGA1700", "DDR4", "mATX"),
-                    new Motherboard("B450M Pro", 4500, "MSI", "AM4", "DDR4", "mATX"),
-                    new Motherboard("B550M DS3H", 5800, "Gigabyte", "AM4", "DDR4", "mATX"),
-                    new Motherboard("A620M-HDV", 5800, "ASRock", "AM5", "DDR5", "mATX"),
-                    new Motherboard("B660M DS3H", 6500, "Gigabyte", "LGA1700", "DDR4", "mATX"),
-                    new Motherboard("B550 Gaming Plus", 7500, "MSI", "AM4", "DDR4", "ATX"),
-                    new Motherboard("B760 Gaming Plus", 8500, "MSI", "LGA1700", "DDR4", "ATX"),
+                    new Motherboard("Prime A520M-K", 3500, "ASUS", "AM4", "DDR4", "mATX"),
+                    new Motherboard("Prime H610M-K D4", 4300, "ASUS", "LGA1700", "DDR4", "mATX"),
+                    new Motherboard("B450M Pro-VDH Max", 4500, "MSI", "AM4", "DDR4", "mATX"),
+                    new Motherboard("A620M-HDV/M.2+", 5500, "ASRock", "AM5", "DDR5", "mATX"),
+                    new Motherboard("B550M DS3H", 5900, "ASRock", "AM4", "DDR4", "mATX"),
+                    new Motherboard("B660M DS3H DDR4", 6200, "Gigabyte", "LGA1700", "DDR4", "mATX"),
+                    new Motherboard("B550 Gaming Plus", 7800, "MSI", "AM4", "DDR4", "ATX"),
                     new Motherboard("B650M DS3H", 8500, "Gigabyte", "AM5", "DDR5", "mATX"),
-                    new Motherboard("B650 Tomahawk", 11500, "MSI", "AM5", "DDR5", "ATX")
+                    new Motherboard("B760 Gaming Plus WiFi DDR4", 8900, "MSI", "LGA1700", "DDR4", "ATX"),
+                    new Motherboard("B650 Tomahawk WiFi", 12500, "MSI", "AM5", "DDR5", "ATX")
                 };
             case 2:
                 return new Part[] {
-                    new RAM("Fury 8GB 3200", 1200, "Kingston", "DDR4", 8),
-                    new RAM("Fury 16GB 3200", 2500, "Kingston", "DDR4", 16),
-                    new RAM("Vengeance 32GB 3200", 4800, "Corsair", "DDR4", 32),
-                    new RAM("Fury Beast 16GB 5200", 3800, "Kingston", "DDR5", 16),
-                    new RAM("Vengeance 16GB 5600", 4500, "Corsair", "DDR5", 16),
-                    new RAM("Fury Beast 32GB 5600", 6500, "Kingston", "DDR5", 32),
-                    new RAM("Trident Z5 32GB 6000", 8500, "G.Skill", "DDR5", 32),
-                    new RAM("G.SKILL Trident Z5 Neo RGB", 9000, "G.Skill", "DDR5", 32)
+                    new RAM("Fury Beast 8GB 3200", 2800, "Kingston", "DDR4", 8, 3200, false, 5),
+                    new RAM("Fury Beast 16GB 3200", 5200, "Kingston", "DDR4", 16, 3200, false, 6),
+                    new RAM("Vengeance LPX 16GB 3200", 5600, "Corsair", "DDR4", 16, 3200, false, 6),
+                    new RAM("Fury Beast 16GB 5600", 9500, "Kingston", "DDR5", 16, 5600, false, 6),
+                    new RAM("Vengeance 16GB 5600", 10500, "Corsair", "DDR5", 16, 5600, false, 6),
+                    new RAM("Ripjaws V 32GB 3200", 11500, "G.Skill", "DDR4", 32, 3200, false, 7),
+                    new RAM("Vengeance RGB Pro 32GB 3600", 13500, "Corsair", "DDR4", 32, 3600, true, 8),
+                    new RAM("Ripjaws S5 32GB 6000", 15500, "G.Skill", "DDR5", 32, 6000, false, 7),
+                    new RAM("Fury Beast 32GB 6000", 16500, "Kingston", "DDR5", 32, 6000, false, 8),
+                    new RAM("Trident Z5 RGB 32GB 6000", 19000, "G.Skill", "DDR5", 32, 6000, true, 9)
                 };
             case 3:
                 return new Part[] {
@@ -899,6 +993,7 @@ final class Catalog {
                     new GPU("RX 6500 XT 4GB", 7000, "AMD", 4, 107),
                     new GPU("RTX 3050 6GB", 12000, "Nvidia", 6, 70),
                     new GPU("RX 6600", 14500, "AMD", 8, 132),
+                    new GPU("RTX 5050", 17500, "Nvidia", 8, 130),
                     new GPU("RTX 4060", 19000, "Nvidia", 8, 115),
                     new GPU("RTX 5060", 22000, "Nvidia", 8, 145),
                     new GPU("RTX 5060 Ti 16GB", 29500, "Nvidia", 16, 180),
@@ -906,60 +1001,94 @@ final class Catalog {
                 };
             case 4:
                 return new Part[] {
-                    new Storage("A400 240GB", 900, "Kingston", 240, false),
-                    new Storage("BX500 500GB", 1800, "Crucial", 500, false),
-                    new Storage("NV2 500GB", 2000, "Kingston", 500, true),
-                    new Storage("NV2 1TB", 3500, "Kingston", 1000, true),
-                    new Storage("SN770 2TB", 7500, "WD", 2000, true),
-                    new Storage("SN850X 2TB", 10500, "WD", 2000, true)
+                    new Storage("Barracuda 1TB HDD", 2500, "Seagate", 1000, false, 3),
+                    new Storage("Blue SA510 500GB SATA", 3200, "WD", 500, false, 4),
+                    new Storage("NV2 500GB", 3800, "Kingston", 500, true, 5),
+                    new Storage("BX500 1TB SATA", 5200, "Crucial", 1000, false, 5),
+                    new Storage("NV3 1TB", 6000, "Kingston", 1000, true, 6),
+                    new Storage("Blue SN580 1TB", 7500, "WD", 1000, true, 7),
+                    new Storage("990 Pro 1TB", 12000, "Samsung", 1000, true, 9),
+                    new Storage("NV3 2TB", 13000, "Kingston", 2000, true, 7),
+                    new Storage("Black SN850X 1TB", 15000, "WD", 1000, true, 9),
+                    new Storage("990 Pro 2TB", 37600, "Samsung", 2000, true, 10)
                 };
             case 5:
                 return new Part[] {
-                    new PSU("Basic 200W", 1200, "Thermaltake", 200),
-                    new PSU("CV450", 2200, "Corsair", 450),
-                    new PSU("CX550", 3000, "Corsair", 550),
-                    new PSU("CX650", 3800, "Corsair", 650),
-                    new PSU("RM750e Gold", 7000, "Corsair", 750),
-                    new PSU("Focus 850W Gold", 7500, "Seasonic", 850),
-                    new PSU("RM1000e Gold", 9500, "Corsair", 1000)
+                    new PSU("Elite NEX 500W", 1900, "Cooler Master", 500, 4),
+                    new PSU("CV550", 3200, "Corsair", 550, 5),
+                    new PSU("MAG A650BN", 3600, "MSI", 650, 5),
+                    new PSU("CX650", 4000, "Corsair", 650, 6),
+                    new PSU("S12III 650", 4400, "Seasonic", 650, 7),
+                    new PSU("MWE 750 Bronze V2", 5200, "Cooler Master", 750, 6),
+                    new PSU("RM750e Gold", 7500, "Corsair", 750, 8),
+                    new PSU("Focus GX-850 Gold", 9000, "Seasonic", 850, 9),
+                    new PSU("RM850x Gold", 11000, "Corsair", 850, 9),
+                    new PSU("RM1000e Gold", 12500, "Corsair", 1000, 9)
                 };
             case 6:
                 return new Part[] {
-                    new PCCase("Nano Mini", 1800, "Tecware", "mATX", 4),
-                    new PCCase("Forge M2", 2500, "Tecware", "mATX", 6),
-                    new PCCase("H5 Flow", 4800, "NZXT", "ATX", 7),
-                    new PCCase("4000D Airflow", 5500, "Corsair", "ATX", 8),
-                    new PCCase("Lancool 216", 6500, "Lian Li", "ATX", 9),
-                    new PCCase("O11 Dynamic", 8500, "Lian Li", "ATX", 8)
+                    new PCCase("Forge M2", 2200, "Tecware", "Micro Tower", "mATX", 5, false),
+                    new PCCase("Q300L V2", 2500, "Cooler Master", "Micro Tower", "mATX", 5, false),
+                    new PCCase("CC560", 2700, "DeepCool", "Mid Tower", "ATX", 6, true),
+                    new PCCase("Air 903 Max", 3300, "Montech", "Mid Tower", "ATX", 8, true),
+                    new PCCase("H5 Flow", 5200, "NZXT", "Mid Tower", "ATX", 7, false),
+                    new PCCase("4000D Airflow", 5800, "Corsair", "Mid Tower", "ATX", 8, false),
+                    new PCCase("Lancool 216", 6800, "Lian Li", "Mid Tower", "ATX", 9, false),
+                    new PCCase("North", 8500, "Fractal Design", "Mid Tower", "ATX", 7, false),
+                    new PCCase("O11 Dynamic EVO", 9500, "Lian Li", "Mid Tower", "ATX", 7, true),
+                    new PCCase("Y60", 11000, "HYTE", "Mid Tower", "ATX", 6, true)
                 };
             case 7:
                 return new Part[] {
-                    new Monitor("22in Basic 60Hz", 3200, "AOC", 3, 22, 60),
-                    new Monitor("24in Office", 4500, "AOC", 4, 24, 75),
-                    new Monitor("24in IPS 100Hz", 5200, "Xiaomi", 5, 24, 100),
-                    new Monitor("24in Gaming 144Hz", 6500, "Gigabyte", 6, 24, 144),
-                    new Monitor("27in Gaming", 9500, "Gigabyte", 7, 27, 144),
-                    new Monitor("27in QHD 165Hz", 12500, "MSI", 8, 27, 165),
-                    new Monitor("27in 4K Pro", 19000, "LG", 9, 27, 144),
-                    new Monitor("27in 240Hz", 17000, "ASUS", 9, 27, 240)
+                    new Monitor("22B2H 22in 60Hz", 3200, "AOC", 3, 22, 60),
+                    new Monitor("24B2XH 24in 75Hz", 4300, "AOC", 4, 24, 75),
+                    new Monitor("SA242Y E 24in 100Hz", 4800, "Acer", 5, 24, 100),
+                    new Monitor("A27i 27in 100Hz", 6800, "Xiaomi", 5, 27, 100),
+                    new Monitor("24G2SP 24in 165Hz", 8000, "AOC", 7, 24, 165),
+                    new Monitor("G274QPF-QD 27in QHD", 13000, "MSI", 8, 27, 170),
+                    new Monitor("Odyssey G5 27in QHD", 14500, "Samsung", 8, 27, 165),
+                    new Monitor("TUF VG27AQ3A 27in QHD", 15000, "ASUS", 8, 27, 180),
+                    new Monitor("27UP600 27in 4K", 16500, "LG", 8, 27, 60),
+                    new Monitor("M27Q X 27in QHD", 17500, "Gigabyte", 9, 27, 240)
                 };
             case 8:
                 return new Part[] {
-                    new Mouse("Basic Optical", 300, "Logitech", 3, 1000),
-                    new Mouse("M602 Griffin", 800, "Redragon", 5, 7200),
-                    new Mouse("G102", 1000, "Logitech", 6, 8000),
-                    new Mouse("G304 Wireless", 2300, "Logitech", 7, 12000),
-                    new Mouse("Viper V3", 3500, "Razer", 9, 30000),
-                    new Mouse("Superlight 2", 8500, "Logitech", 10, 44000)
+                    new Mouse("B100", 350, "Logitech", 3, 1000, false),
+                    new Mouse("M602 Griffin", 700, "Redragon", 5, 7200, true),
+                    new Mouse("G102", 950, "Logitech", 6, 8000, true),
+                    new Mouse("DeathAdder Essential", 1400, "Razer", 6, 6400, false),
+                    new Mouse("G304 Wireless", 1900, "Logitech", 7, 12000, false),
+                    new Mouse("G502 Hero", 2700, "Logitech", 8, 25600, true),
+                    new Mouse("Viper V3 HyperSpeed", 3200, "Razer", 8, 30000, false),
+                    new Mouse("Basilisk V3", 3500, "Razer", 8, 26000, true),
+                    new Mouse("Basilisk V3 Pro", 8500, "Razer", 9, 35000, true),
+                    new Mouse("G Pro X Superlight 2", 8500, "Logitech", 10, 44000, false)
                 };
-            default:
+            case 9:
                 return new Part[] {
-                    new Keyboard("K120", 450, "Logitech", 3, false),
-                    new Keyboard("Kumara", 1800, "Redragon", 6, true),
-                    new Keyboard("RK61", 2800, "Royal Kludge", 7, true),
-                    new Keyboard("K2 Wireless", 4200, "Keychron", 8, true),
-                    new Keyboard("K8 Pro", 5500, "Keychron", 9, true),
-                    new Keyboard("60HE", 10500, "Wooting", 10, true)
+                    new Keyboard("K120", 450, "Logitech", 3, false, false),
+                    new Keyboard("K552 Kumara RGB", 1800, "Redragon", 6, true, true),
+                    new Keyboard("K617 Fizz 60%", 1900, "Redragon", 6, true, true),
+                    new Keyboard("G213 Prodigy", 2500, "Logitech", 6, false, true),
+                    new Keyboard("RK61", 2800, "Royal Kludge", 7, true, true),
+                    new Keyboard("K2", 4200, "Keychron", 8, true, true),
+                    new Keyboard("BlackWidow V3", 5200, "Razer", 8, true, true),
+                    new Keyboard("K8 Pro", 5500, "Keychron", 9, true, true),
+                    new Keyboard("G Pro X", 6500, "Logitech", 9, true, true),
+                    new Keyboard("60HE", 10500, "Wooting", 10, true, false)
+                };
+            default:   // slot 10 = CPU Cooler
+                return new Part[] {
+                    new CPUCooler("AG200", 700, "DeepCool", "AM4/AM5/LGA1700", 100, 4, false),
+                    new CPUCooler("Assassin X 120 R SE", 1000, "Thermalright", "AM4/AM5/LGA1700", 180, 6, false),
+                    new CPUCooler("SE-214-XT ARGB", 1200, "ID-Cooling", "AM4/AM5/LGA1700", 180, 6, true),
+                    new CPUCooler("Hyper 212 Spectrum V3", 1500, "Cooler Master", "AM4/AM5/LGA1700", 150, 6, true),
+                    new CPUCooler("AK400", 1900, "DeepCool", "AM4/AM5/LGA1700", 220, 7, false),
+                    new CPUCooler("Peerless Assassin 120 SE", 2400, "Thermalright", "AM4/AM5/LGA1700", 245, 8, false),
+                    new CPUCooler("AK620", 3800, "DeepCool", "AM4/AM5/LGA1700", 260, 9, false),
+                    new CPUCooler("LS520 SE 240mm AIO", 4600, "DeepCool", "AM4/AM5/LGA1700", 240, 8, true),
+                    new CPUCooler("Liquid Freezer III 240", 6500, "Arctic", "AM4/AM5/LGA1700", 300, 9, false),
+                    new CPUCooler("Kraken 280 RGB", 11500, "NZXT", "AM4/AM5/LGA1700", 300, 10, true)
                 };
         }
     }
