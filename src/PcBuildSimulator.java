@@ -47,7 +47,7 @@ private void setupPlayer() {
     System.out.println("-->");
 
     final double MIN_BUDGET = 20000;
-    final double MAX_BUDGET = 95000;
+    final double MAX_BUDGET = 100000;
     double budget = 0;
     boolean valid = false;
 
@@ -311,7 +311,8 @@ private void setupPlayer() {
         System.out.println("  Performance  : " + score.getPartScore() + " / " + Rateable.MAX_SCORE);
         System.out.println("  Money Saved  : +" + score.getBonus());
         System.out.println("  Build Rating : " + score.getTotal() + "  Rate " + score.getRank());
-        return true;                                         // End
+        System.out.println("  " + build.getBottleneckSummary());
+        return true;
     }
 }
 
@@ -939,10 +940,10 @@ final class BuildScore {
 
     public String getRank() {
         int total = getTotal();
-        if (total >= 85) return "S - Ultimate Rig";
-        if (total >= 70) return "A - Great Build";
-        if (total >= 55) return "B - Solid Build";
-        return "C - Entry Level";
+        if (total >= 85) return "S - Mamaw Build!!!";
+        if (total >= 70) return "A - Palo yung build boss!!";
+        if (total >= 55) return "B - Solid Build Boss";
+        return "C - Palag nayan!";
     }
 }
 
@@ -969,6 +970,7 @@ class Build {
                 newPart.checkCompatibility(slots[i]);
             }
         }
+
         checkPower(slot, newPart);
 
         double oldPrice = (slots[slot] == null) ? 0 : slots[slot].getPrice();
@@ -1058,6 +1060,38 @@ class Build {
         int bonus = (int) Math.min(10, (getRemaining() / budget) * 20);
         return new BuildScore(average, bonus);
     }
+
+    public String getBottleneckSummary() {
+        Part cpuPart = slots[0];
+        Part gpuPart = slots[3];
+
+        if (!(cpuPart instanceof CPU) || !(gpuPart instanceof GPU)) {
+            return "Bottleneck   : N/A (Missing CPU or GPU)";
+        }
+
+        int cpuScore = cpuPart.getScore();
+        int gpuScore = gpuPart.getScore();
+        int maxScore = Math.max(cpuScore, gpuScore);
+        int minScore = Math.min(cpuScore, gpuScore);
+
+        if (maxScore == 0) {
+            return "Bottleneck   : Balanced (0% est. bottleneck)";
+        }
+
+        double rawGapPercent = ((double) (maxScore - minScore) / maxScore) * 100.0;
+        int gapPercent = (int) Math.round(rawGapPercent);
+
+        if (gapPercent <= 15) {
+            return String.format("Bottleneck   : Balanced (~%d%% est. variance — CPU %d vs GPU %d)",
+                    gapPercent, cpuScore, gpuScore);
+        } else if (cpuScore < gpuScore) {
+            return String.format("Bottleneck   : ~%d%% CPU Bottleneck (CPU %d vs GPU %d) — CPU may limit GPU",
+                    gapPercent, cpuScore, gpuScore);
+        } else {
+            return String.format("Bottleneck   : ~%d%% GPU Bottleneck (CPU %d vs GPU %d) — GPU may limit CPU",
+                    gapPercent, cpuScore, gpuScore);
+        }
+    }
 }
 
 final class Catalog {
@@ -1067,98 +1101,98 @@ final class Catalog {
 
     public static Part[] getOptions(int type) {
         switch (type) {
-            case 0:
+            case 0: // CPU
                 return new Part[] {
-                   new CPU("Core i3-12100F", 4800, "Intel", "LGA1700", 4, 8, 58),
-                   new CPU("Ryzen 5 5500", 4500, "AMD", "AM4", 6, 12, 65),
-                   new CPU("Ryzen 5 5600", 5800, "AMD", "AM4", 6, 12, 65),
-                   new CPU("Core i5-12400F", 7500, "Intel", "LGA1700", 6, 12, 65),
-                   new CPU("Ryzen 5 7500F", 8800, "AMD", "AM5", 6, 12, 65),
-                   new CPU("Ryzen 7 5700X", 9000, "AMD", "AM4", 8, 16, 65),
-                   new CPU("Core i5-13400F", 11000, "Intel", "LGA1700", 10, 16, 65),
-                   new CPU("Ryzen 5 7600", 11500, "AMD", "AM5", 6, 12, 65),
-                   new CPU("Ryzen 7 7700", 15500, "AMD", "AM5", 8, 16, 65),
-                   new CPU("Ryzen 7 7800X3D", 18650, "AMD", "AM5", 8, 16, 120)
+                   new CPU("Core i3-12100F", 4750, "Intel", "LGA1700", 4, 8, 58),
+                   new CPU("Ryzen 5 5500", 5200, "AMD", "AM4", 6, 12, 65),
+                   new CPU("Ryzen 5 5600", 6990, "AMD", "AM4", 6, 12, 65),
+                   new CPU("Core i5-12400F", 7200, "Intel", "LGA1700", 6, 12, 65),
+                   new CPU("Ryzen 5 7500F", 9295, "AMD", "AM5", 6, 12, 65),
+                   new CPU("Ryzen 7 5700X", 9500, "AMD", "AM4", 8, 16, 65),
+                   new CPU("Ryzen 5 9600X", 12250, "AMD", "AM5", 6, 12, 65),
+                   new CPU("Ryzen 7 7700", 13395, "AMD", "AM5", 8, 16, 65),
+                   new CPU("Ryzen 7 9700X", 16650, "AMD", "AM5", 8, 16, 65),
+                   new CPU("Ryzen 7 7800X3D", 19795, "AMD", "AM5", 8, 16, 120)
                 };
-            case 1:
+            case 1: // Motherboard
                 return new Part[] {
-                    new Motherboard("Prime A520M-K", 3500, "ASUS", "AM4", "DDR4", "mATX"),
-                    new Motherboard("Prime H610M-K D4", 4300, "ASUS", "LGA1700", "DDR4", "mATX"),
-                    new Motherboard("B450M Pro-VDH Max", 4500, "MSI", "AM4", "DDR4", "mATX"),
-                    new Motherboard("A620M-HDV/M.2+", 5500, "ASRock", "AM5", "DDR5", "mATX"),
-                    new Motherboard("B550M DS3H", 5900, "ASRock", "AM4", "DDR4", "mATX"),
-                    new Motherboard("B660M DS3H DDR4", 6200, "Gigabyte", "LGA1700", "DDR4", "mATX"),
+                    new Motherboard("Prime A520M-K", 3250, "ASUS", "AM4", "DDR4", "mATX"),
+                    new Motherboard("Prime H610M-K D4", 4550, "ASUS", "LGA1700", "DDR4", "mATX"),
+                    new Motherboard("B550M-A Pro", 4750, "MSI", "AM4", "DDR4", "mATX"),
+                    new Motherboard("B550M Pro-VDH WiFi", 6050, "MSI", "AM4", "DDR4", "mATX"),
+                    new Motherboard("B650M Gaming WiFi", 7050, "Gigabyte", "AM5", "DDR5", "mATX"),
                     new Motherboard("B550 Gaming Plus", 7800, "MSI", "AM4", "DDR4", "ATX"),
-                    new Motherboard("B650M DS3H", 8500, "Gigabyte", "AM5", "DDR5", "mATX"),
                     new Motherboard("B760 Gaming Plus WiFi DDR4", 8900, "MSI", "LGA1700", "DDR4", "ATX"),
-                    new Motherboard("B650 Tomahawk WiFi", 12500, "MSI", "AM5", "DDR5", "ATX")
+                    new Motherboard("B650M Gaming Plus WiFi", 9200, "MSI", "AM5", "DDR5", "mATX"),
+                    new Motherboard("B850M Eagle WiFi", 12100, "Gigabyte", "AM5", "DDR5", "mATX"),
+                    new Motherboard("TUF Gaming B850M-Plus WiFi", 15990, "ASUS", "AM5", "DDR5", "mATX")
                 };
-            case 2:
+            case 2: // RAM
                 return new Part[] {
-                    new RAM("Fury Beast 8GB 3200", 2800, "Kingston", "DDR4", 8, 3200, false, 5),
-                    new RAM("Fury Beast 16GB 3200", 5200, "Kingston", "DDR4", 16, 3200, false, 6),
-                    new RAM("Vengeance LPX 16GB 3200", 5600, "Corsair", "DDR4", 16, 3200, false, 6),
-                    new RAM("Fury Beast 16GB 5600", 9500, "Kingston", "DDR5", 16, 5600, false, 6),
-                    new RAM("Vengeance 16GB 5600", 10500, "Corsair", "DDR5", 16, 5600, false, 6),
-                    new RAM("Ripjaws V 32GB 3200", 11500, "G.Skill", "DDR4", 32, 3200, false, 7),
+                    new RAM("Fury Beast 8GB 3200", 3300, "Kingston", "DDR4", 8, 3200, false, 5),
+                    new RAM("Fury Beast 16GB 3200", 6500, "Kingston", "DDR4", 16, 3200, false, 6),
+                    new RAM("Vengeance LPX 16GB 3200", 6900, "Corsair", "DDR4", 16, 3200, false, 6),
+                    new RAM("T-Force Delta RGB 16GB 3200", 9350, "TeamGroup", "DDR4", 16, 3200, true, 7),
+                    new RAM("Ripjaws V 32GB 3200", 11990, "G.Skill", "DDR4", 32, 3200, false, 7),
                     new RAM("Vengeance RGB Pro 32GB 3600", 13500, "Corsair", "DDR4", 32, 3600, true, 8),
-                    new RAM("Ripjaws S5 32GB 6000", 15500, "G.Skill", "DDR5", 32, 6000, false, 7),
-                    new RAM("Fury Beast 32GB 6000", 16500, "Kingston", "DDR5", 32, 6000, false, 8),
-                    new RAM("Trident Z5 RGB 32GB 6000", 19000, "G.Skill", "DDR5", 32, 6000, true, 9)
+                    new RAM("XPG Lancer Blade 16GB 6000", 14799, "ADATA", "DDR5", 16, 6000, false, 7),
+                    new RAM("Fury Beast 16GB 6000", 15200, "Kingston", "DDR5", 16, 6000, false, 7),
+                    new RAM("XPG Lancer Blade 32GB 6000", 22799, "ADATA", "DDR5", 32, 6000, false, 8),
+                    new RAM("Trident Z5 RGB 32GB 6000", 25500, "G.Skill", "DDR5", 32, 6000, true, 9)
                 };
-            case 3:
+            case 3: // GPU
                 return new Part[] {
-                    new GPU("GT 1030 2GB", 3800, "Nvidia", 2, 30),
-                    new GPU("GTX 1650 4GB", 6500, "Nvidia", 4, 75),
-                    new GPU("RX 6500 XT 4GB", 7000, "AMD", 4, 107),
-                    new GPU("RTX 3050 6GB", 12000, "Nvidia", 6, 70),
-                    new GPU("RX 6600", 14500, "AMD", 8, 132),
-                    new GPU("RTX 5050", 17500, "Nvidia", 8, 130),
-                    new GPU("RTX 4060", 19000, "Nvidia", 8, 115),
-                    new GPU("RTX 5060", 22000, "Nvidia", 8, 145),
-                    new GPU("RTX 5060 Ti 16GB", 29500, "Nvidia", 16, 180),
-                    new GPU("RTX 5070", 38000, "Nvidia", 12, 250)
+                    new GPU("RX 580 8GB", 8140, "AMD", 8, 185),
+                    new GPU("RTX 3050 6GB", 12390, "Nvidia", 6, 70),
+                    new GPU("RX 6600 8GB", 12950, "AMD", 8, 132),
+                    new GPU("RX 7600 8GB", 20499, "AMD", 8, 165),
+                    new GPU("RTX 5060 Windforce 8GB", 22999, "Nvidia", 8, 145),
+                    new GPU("RTX 5060 Dual OC 8GB", 30900, "Nvidia", 8, 145),
+                    new GPU("RX 9060 XT Pulse 16GB", 32750, "AMD", 16, 160),
+                    new GPU("RTX 5060 Ti Twin X2 16GB", 48000, "Nvidia", 16, 180),
+                    new GPU("RTX 5070 Gaming OC 12GB", 47850, "Nvidia", 12, 250),
+                    new GPU("RX 9070 XT Pure 16GB", 52499, "AMD", 16, 304)
                 };
-            case 4:
+            case 4: // Storage
                 return new Part[] {
-                    new Storage("Barracuda 1TB HDD", 2500, "Seagate", 1000, false, 3),
-                    new Storage("Blue SA510 500GB SATA", 3200, "WD", 500, false, 4),
-                    new Storage("NV2 500GB", 3800, "Kingston", 500, true, 5),
-                    new Storage("BX500 1TB SATA", 5200, "Crucial", 1000, false, 5),
-                    new Storage("NV3 1TB", 6000, "Kingston", 1000, true, 6),
+                    new Storage("Legend 710 256GB NVMe", 3050, "ADATA", 250, true, 4),
+                    new Storage("NV3 1TB PCIe 4.0", 3750, "Kingston", 1000, true, 6),
+                    new Storage("Blue SA510 500GB SATA", 3900, "WD", 500, false, 4),
+                    new Storage("Legend 860 500GB Gen4", 5500, "ADATA", 500, true, 6),
+                    new Storage("BX500 1TB SATA", 5800, "Crucial", 1000, false, 5),
                     new Storage("Blue SN580 1TB", 7500, "WD", 1000, true, 7),
+                    new Storage("P400 Lite 1TB", 8200, "Patriot", 1000, true, 7),
+                    new Storage("Legend 860 1TB Gen4", 10200, "ADATA", 1000, true, 8),
                     new Storage("990 Pro 1TB", 12000, "Samsung", 1000, true, 9),
-                    new Storage("NV3 2TB", 13000, "Kingston", 2000, true, 7),
-                    new Storage("Black SN850X 1TB", 15000, "WD", 1000, true, 9),
-                    new Storage("990 Pro 2TB", 37600, "Samsung", 2000, true, 10)
+                    new Storage("T-Force 2TB Gen4", 14499, "TeamGroup", 2000, true, 8)
                 };
-            case 5:
+            case 5: // PSU
                 return new Part[] {
-                    new PSU("Elite NEX 500W", 1900, "Cooler Master", 500, 4),
-                    new PSU("CV550", 3200, "Corsair", 550, 5),
-                    new PSU("MAG A650BN", 3600, "MSI", 650, 5),
+                    new PSU("Aura GP550", 1450, "Gamdias", 550, 4),
+                    new PSU("STC 600W", 2399, "Cougar", 600, 5),
+                    new PSU("P650SS Silver ATX 3.0", 3000, "Gigabyte", 650, 6),
+                    new PSU("Atlas 650W Bronze", 3200, "Cougar", 650, 6),
+                    new PSU("MAG A650BN", 3600, "MSI", 650, 6),
                     new PSU("CX650", 4000, "Corsair", 650, 6),
-                    new PSU("S12III 650", 4400, "Seasonic", 650, 7),
-                    new PSU("MWE 750 Bronze V2", 5200, "Cooler Master", 750, 6),
+                    new PSU("MWE 750 Bronze V2", 5200, "Cooler Master", 750, 7),
                     new PSU("RM750e Gold", 7500, "Corsair", 750, 8),
                     new PSU("Focus GX-850 Gold", 9000, "Seasonic", 850, 9),
-                    new PSU("RM850x Gold", 11000, "Corsair", 850, 9),
                     new PSU("RM1000e Gold", 12500, "Corsair", 1000, 9)
                 };
-            case 6:
+            case 6: // Case
                 return new Part[] {
-                    new PCCase("Forge M2", 2200, "Tecware", "Micro Tower", "mATX", 5, false),
-                    new PCCase("Q300L V2", 2500, "Cooler Master", "Micro Tower", "mATX", 5, false),
-                    new PCCase("CC560", 2700, "DeepCool", "Mid Tower", "ATX", 6, true),
+                    new PCCase("Lite X220", 1100, "InPlay", "Micro Tower", "mATX", 4, false),
+                    new PCCase("Aura GC9M ARGB", 1500, "Gamdias", "Micro Tower", "mATX", 5, true),
+                    new PCCase("Cyborg 6-Fan", 2365, "Keytech", "Micro Tower", "mATX", 6, true),
+                    new PCCase("Athena M4M Wood", 2999, "Gamdias", "Micro Tower", "mATX", 7, false),
                     new PCCase("Air 903 Max", 3300, "Montech", "Mid Tower", "ATX", 8, true),
-                    new PCCase("H5 Flow", 5200, "NZXT", "Mid Tower", "ATX", 7, false),
+                    new PCCase("H5 Flow", 4500, "NZXT", "Mid Tower", "ATX", 7, false),
+                    new PCCase("MAG Pano M100R PZ", 4799, "MSI", "Micro Tower", "mATX", 7, true),
                     new PCCase("4000D Airflow", 5800, "Corsair", "Mid Tower", "ATX", 8, false),
                     new PCCase("Lancool 216", 6800, "Lian Li", "Mid Tower", "ATX", 9, false),
-                    new PCCase("North", 8500, "Fractal Design", "Mid Tower", "ATX", 7, false),
-                    new PCCase("O11 Dynamic EVO", 9500, "Lian Li", "Mid Tower", "ATX", 7, true),
-                    new PCCase("Y60", 11000, "HYTE", "Mid Tower", "ATX", 6, true)
+                    new PCCase("H9 Flow", 8500, "NZXT", "Mid Tower", "ATX", 8, false)
                 };
-            case 7:
+            case 7: // Monitor
                 return new Part[] {
                     new Monitor("22B2H 22in 60Hz", 3200, "AOC", 3, 22, 60),
                     new Monitor("24B2XH 24in 75Hz", 4300, "AOC", 4, 24, 75),
@@ -1171,7 +1205,7 @@ final class Catalog {
                     new Monitor("27UP600 27in 4K", 16500, "LG", 8, 27, 60),
                     new Monitor("M27Q X 27in QHD", 17500, "Gigabyte", 9, 27, 240)
                 };
-            case 8:
+            case 8: // Mouse
                 return new Part[] {
                     new Mouse("B100", 350, "Logitech", 3, 1000, false),
                     new Mouse("M602 Griffin", 700, "Redragon", 5, 7200, true),
@@ -1184,7 +1218,7 @@ final class Catalog {
                     new Mouse("Basilisk V3 Pro", 8500, "Razer", 9, 35000, true),
                     new Mouse("G Pro X Superlight 2", 8500, "Logitech", 10, 44000, false)
                 };
-            case 9:
+            case 9: // Keyboard
                 return new Part[] {
                     new Keyboard("K120", 450, "Logitech", 3, false, false),
                     new Keyboard("K552 Kumara RGB", 1800, "Redragon", 6, true, true),
@@ -1197,7 +1231,7 @@ final class Catalog {
                     new Keyboard("G Pro X", 6500, "Logitech", 9, true, true),
                     new Keyboard("60HE", 10500, "Wooting", 10, true, false)
                 };
-            default:   // slot 10 = CPU Cooler
+            default: // slot 10 = CPU Cooler
                 return new Part[] {
                     new CPUCooler("AG200", 700, "DeepCool", "AM4/AM5/LGA1700", 100, 4, false),
                     new CPUCooler("Assassin X 120 R SE", 1000, "Thermalright", "AM4/AM5/LGA1700", 180, 6, false),
@@ -1208,7 +1242,7 @@ final class Catalog {
                     new CPUCooler("AK620", 3800, "DeepCool", "AM4/AM5/LGA1700", 260, 9, false),
                     new CPUCooler("LS520 SE 240mm AIO", 4600, "DeepCool", "AM4/AM5/LGA1700", 240, 8, true),
                     new CPUCooler("Liquid Freezer III 240", 6500, "Arctic", "AM4/AM5/LGA1700", 300, 9, false),
-                    new CPUCooler("Kraken 280 RGB", 11500, "NZXT", "AM4/AM5/LGA1700", 300, 10, true)
+                    new CPUCooler("Kraken 280 RGB", 7000, "NZXT", "AM4/AM5/LGA1700", 300, 10, true)
                 };
         }
     }
