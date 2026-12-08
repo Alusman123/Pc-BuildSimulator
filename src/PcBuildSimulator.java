@@ -46,7 +46,7 @@ private void setupPlayer() {
     String name = input.nextLine().trim();
     System.out.println("-->");
 
-    final double MIN_BUDGET = 10000;
+    final double MIN_BUDGET = 20000;
     final double MAX_BUDGET = 95000;
     double budget = 0;
     boolean valid = false;
@@ -83,7 +83,6 @@ private void setupPlayer() {
             + GameUtil.formatMoney(player.getBudget()));
 }
 
-    // ---------- Show main menu ----------
     private void showMainMenu() {
         GameUtil.line("BUILD MENU  |  Installed: " + build.getChosenCount() + "/" + Build.TOTAL_SLOTS
                 + "  |  Budget Left: " + GameUtil.formatMoney(build.getRemaining()));
@@ -116,7 +115,7 @@ private void setupPlayer() {
         System.out.println("\n  All 10 parts are chosen! Pick 3. Done Building to see your score.");
     }
 
-    // ---------- Show the options of ONE part and ask until it is added (or cancelled) ----------
+
     private boolean chooseForSlot(int slot) {
         Part[] options = Catalog.getOptions(slot);
         while (true) {
@@ -163,10 +162,9 @@ private void setupPlayer() {
                 return i;
             }
         }
-        return Build.TOTAL_SLOTS;                        // nothing empty: build is full
+        return Build.TOTAL_SLOTS;
     }
 
-    // ---------- Show build ----------
     private void showBuild() {
         GameUtil.line("YOUR BUILD");
         printParts();
@@ -186,8 +184,7 @@ private void setupPlayer() {
         }
     }
 
-    // ---------- Finish: All 10 parts chosen? ----------
-    private boolean finishBuild() {
+    private boolean finishBuild() { 
         if (!build.isComplete()) {
             ArrayList<String> missing = build.getMissingTypes();
             System.out.println("Your build is not complete. Missing parts: " + missing);
@@ -208,7 +205,7 @@ private void setupPlayer() {
 
 interface Priced {
     double getPrice();
-    double getPrice(double discountRate);   // overloaded abstract method
+    double getPrice(double discountRate);
 }
 
 interface Describable {
@@ -219,11 +216,11 @@ interface Sellable extends Priced, Describable {
 }
 
 interface Rateable {
-    int MAX_SCORE = 100;                    // implicitly public static final
+    int MAX_SCORE = 100;
 
-    int getScore();                         // abstract
+    int getScore();
 
-    default String stars() {                // default method
+    default String stars() { 
         int filled = getScore() * 5 / MAX_SCORE;
         return "[" + GameUtil.repeat('*', filled) + GameUtil.repeat('-', 5 - filled) + "]";
     }
@@ -233,10 +230,8 @@ interface Rateable {
     }
 }
 
-// ============ Powered ============
-/** MODULE: Interfaces - parts that use electricity. */
 interface Powered {
-    int BASE_WATTS = 50;                    // fan, drives, board overhead
+    int BASE_WATTS = 50;
 
     int getWatts();
 
@@ -249,8 +244,6 @@ interface Powered {
     }
 }
 
-// ============ IncompatibleException ============
-/** MODULE: Designing Methods - checked exception used in "throws" lists. */
 class IncompatibleException extends Exception {
     public IncompatibleException(String message) {
         super(message);
@@ -271,21 +264,16 @@ class BudgetException extends Exception {
     }
 }
 
-// ============ Part ============
-/**
- * MODULES: Abstract Classes, Interfaces (implements TWO), Encapsulation,
- * Constructors (overloading + chaining), Static fields/methods, Overriding Object methods.
- */
 abstract class Part implements Sellable, Rateable {
 
-    private static int partCount = 0;          // static: ONE copy shared by all parts
+    private static int partCount = 0;          
 
-    private String name;                       // encapsulation: private fields
+    private String name;                       
     private double price;
     private String brand;
 
     public Part(String name, double price) {
-        this(name, price, "Generic");          // constructor chaining (fewer -> more params)
+        this(name, price, "Generic");
     }
 
     public Part(String name, double price, String brand) {
@@ -295,18 +283,13 @@ abstract class Part implements Sellable, Rateable {
         partCount++;
     }
 
-    public static int getPartCount() {         // static method: no object needed
+    public static int getPartCount() {
         return partCount;
     }
 
-    // ---- abstract methods: every concrete subclass must implement them ----
     public abstract String getType();
-    // getScore() is inherited from Rateable and stays abstract here
-
-    // ---- accessors (getters) and mutators (setters) ----
     public String getName()  { return name; }
 
-    /** MODULE: Designing Methods - "final" method: a subclass is NOT allowed to override it. */
     public final String getBrand() { return brand; }
 
     @Override
@@ -319,7 +302,6 @@ abstract class Part implements Sellable, Rateable {
         this.price = price;
     }
 
-    // overloaded method from Priced; parameter is passed BY VALUE
     @Override
     public double getPrice(double discountRate) {
         double discounted = price * (1 - discountRate);
@@ -329,13 +311,10 @@ abstract class Part implements Sellable, Rateable {
     public boolean isBudgetFriendly() {        // boolean getters start with "is"
         return price < 3000;
     }
-
-    // hook method for subclasses (protected: package + subclasses only)
     protected String extraInfo() {
         return "";
     }
 
-    /** MODULE: Access modifiers - package-private (no modifier): only classes in this package can call it. */
     String label() {
         return getType() + ": " + brand + " " + name;
     }
@@ -344,12 +323,8 @@ abstract class Part implements Sellable, Rateable {
     public String describe() {
         return label() + extraInfo();
     }
-
-    // default: no rule. Subclasses override it (same name, parameters, and exception).
     public void checkCompatibility(Part other) throws IncompatibleException {
     }
-
-    // ---- overriding methods of java.lang.Object ----
     @Override
     public String toString() {
         return describe() + " - " + GameUtil.formatMoney(price);
@@ -359,7 +334,7 @@ abstract class Part implements Sellable, Rateable {
     public boolean equals(Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof Part)) return false;
-        Part other = (Part) obj;               // downcasting from Object
+        Part other = (Part) obj;
         return name.equals(other.name);
     }
 
@@ -369,8 +344,6 @@ abstract class Part implements Sellable, Rateable {
     }
 }
 
-// ============ PoweredPart ============
-/** MODULE: Multilevel inheritance (Part -> PoweredPart -> CPU/GPU). Abstract class implementing an interface. */
 abstract class PoweredPart extends Part implements Powered {
 
     private int watts;
@@ -389,11 +362,8 @@ abstract class PoweredPart extends Part implements Powered {
     protected String extraInfo() {
         return " [" + powerLabel() + "]";
     }
-    // getType() and getScore() are still abstract: the first concrete class must implement them
 }
 
-// ============ Peripheral ============
-/** MODULE: Abstract class with non-abstract members (quality field + getter). */
 abstract class Peripheral extends Part {
 
     private int quality;                       // 1 to 10
@@ -408,7 +378,6 @@ abstract class Peripheral extends Part {
     }
 }
 
-// ============ CPU ============
 class CPU extends PoweredPart {
 
     private String socket;
@@ -434,7 +403,6 @@ class CPU extends PoweredPart {
         return " " + cores + "-core " + socket + super.extraInfo();
     }
 
-    /** MODULE: Overriding rules - same signature, same exception, same access. */
     @Override
     public void checkCompatibility(Part other) throws IncompatibleException {
         if (other instanceof Motherboard) {
@@ -447,7 +415,6 @@ class CPU extends PoweredPart {
     }
 }
 
-// ============ Motherboard ============
 class Motherboard extends Part {
 
     private String socket;
@@ -501,7 +468,6 @@ class Motherboard extends Part {
     }
 }
 
-// ============ RAM ============
 class RAM extends Part {
 
     private String ramType;     // DDR4 or DDR5
@@ -539,7 +505,6 @@ class RAM extends Part {
     }
 }
 
-// ============ GPU ============
 class GPU extends PoweredPart {
 
     private int vramGb;
@@ -564,7 +529,6 @@ class GPU extends PoweredPart {
     }
 }
 
-// ============ Storage ============
 class Storage extends Part {
 
     private int sizeGb;
@@ -589,8 +553,6 @@ class Storage extends Part {
     protected String extraInfo() { return " " + sizeGb + "GB " + (nvme ? "NVMe" : "SATA SSD"); }
 }
 
-// ============ PSU ============
-/** MODULE: final class - cannot be extended. */
 final class PSU extends Part {
 
     private int wattage;
@@ -616,7 +578,6 @@ final class PSU extends Part {
     protected String extraInfo() { return " " + wattage + "W"; }
 }
 
-// ============ PCCase ============
 class PCCase extends Part {
 
     private String maxForm;     // biggest board it fits: "ATX" or "mATX"
@@ -656,7 +617,6 @@ class PCCase extends Part {
     }
 }
 
-// ============ Monitor ============
 class Monitor extends Peripheral {
 
     private int sizeInch;
@@ -678,7 +638,6 @@ class Monitor extends Peripheral {
     protected String extraInfo() { return " " + sizeInch + "in " + refreshHz + "Hz"; }
 }
 
-// ============ Mouse ============
 class Mouse extends Peripheral {
 
     private int dpi;
@@ -698,7 +657,6 @@ class Mouse extends Peripheral {
     protected String extraInfo() { return " " + dpi + " DPI"; }
 }
 
-// ============ Keyboard ============
 class Keyboard extends Peripheral {
 
     private boolean mechanical;
@@ -720,8 +678,6 @@ class Keyboard extends Peripheral {
     protected String extraInfo() { return mechanical ? " Mechanical" : " Membrane"; }
 }
 
-// ============ Player ============
-/** MODULES: Encapsulation (private fields, getters/setters), Constructor overloading + chaining. */
 class Player {
 
     private String name;
@@ -752,8 +708,6 @@ class Player {
     }
 }
 
-// ============ BuildScore ============
-/** MODULE: Immutable class - final fields, no setters, values set only by the constructor. */
 final class BuildScore {
 
     private final int partScore;
@@ -780,8 +734,7 @@ final class BuildScore {
     }
 }
 
-// ============ Build ============
-/** MODULES: Polymorphism, Autoboxing, Methods with throws lists, Static constants. */
+
 class Build {
 
     public static final int TOTAL_SLOTS = 10;
@@ -798,9 +751,7 @@ class Build {
         this.budget = budget;
     }
 
-    /** Flowchart: "Compatible?" -> "Total price within budget?" -> "Add part to the build". */
     public void addPart(int slot, Part newPart) throws IncompatibleException, BudgetException {
-        // 1. Compatibility. checkCompatibility() is chosen at runtime (dynamic polymorphism).
         for (int i = 0; i < slots.length; i++) {
             if (i != slot && slots[i] != null) {
                 newPart.checkCompatibility(slots[i]);
@@ -808,14 +759,12 @@ class Build {
         }
         checkPower(slot, newPart);
 
-        // 2. Budget
         double oldPrice = (slots[slot] == null) ? 0 : slots[slot].getPrice();
         double newTotal = getTotalPrice() - oldPrice + newPart.getPrice();
         if (newTotal > budget) {
             throw new BudgetException(newTotal - budget);
         }
 
-        // 3. Add
         slots[slot] = newPart;
         totalHistory.add(newTotal);            // autoboxing: double -> Double
     }
@@ -899,8 +848,6 @@ class Build {
     }
 }
 
-// ============ Catalog ============
-/** MODULE: Static methods - the shop needs no object. Returns Part[] (polymorphism). */
 final class Catalog {
 
     private Catalog() {
@@ -916,6 +863,7 @@ final class Catalog {
                     new CPU("Core i5-12400F", 7500, "Intel", "LGA1700", 6, 65),
                     new CPU("Ryzen 7 5700X", 9500, "AMD", "AM4", 8, 65),
                     new CPU("Core i5-13400F", 10500, "Intel", "LGA1700", 10, 65),
+                    new CPU("Intel Core i5-4590", 1500, "Intel", "LGA1150", 4, 84),
                     new CPU("Ryzen 5 7600", 11500, "AMD", "AM5", 6, 65),
                     new CPU("Ryzen 7 7700", 16500, "AMD", "AM5", 8, 65),
                     new CPU("Ryzen 7 7800X3D", 24500, "AMD", "AM5", 8, 120)
@@ -942,7 +890,7 @@ final class Catalog {
                     new RAM("Vengeance 16GB 5600", 4500, "Corsair", "DDR5", 16),
                     new RAM("Fury Beast 32GB 5600", 6500, "Kingston", "DDR5", 32),
                     new RAM("Trident Z5 32GB 6000", 8500, "G.Skill", "DDR5", 32),
-                    new RAM("Trident Z5 64GB 6000", 16000, "G.Skill", "DDR5", 64)
+                    new RAM("G.SKILL Trident Z5 Neo RGB", 9000, "G.Skill", "DDR5", 32)
                 };
             case 3:
                 return new Part[] {
@@ -1017,8 +965,6 @@ final class Catalog {
     }
 }
 
-// ============ GameUtil ============
-/** MODULES: Static methods, Method overloading, Pass-by-value. */
 final class GameUtil {
 
     private GameUtil() {                       // utility class: nobody creates an object
@@ -1051,13 +997,11 @@ final class GameUtil {
         return "PHP " + String.format("%,d", amount);
     }
 
-    // ---- pass-by-value: the caller's variable is NOT changed ----
     public static double applyDiscount(double price) {
         price = price * 0.90;                  // changes only the local copy
         return price;
     }
 
-    // ---- input helpers ----
     public static int readInt(Scanner in, String prompt) {
         return readInt(in, prompt, Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
@@ -1095,17 +1039,11 @@ final class GameUtil {
     }
 }
 
-// ============ ConceptDemo ============
-/**
- * Hidden menu option 5. Runs one labeled example of every module topic that
- * the normal game flow does not show on screen.
- */
 final class ConceptDemo {
 
     private ConceptDemo() {
     }
 
-    // MODULE: Method Overloading + Autoboxing
     private static void draw(Integer i) { System.out.println("    draw(Integer) called (10 was autoboxed)"); }
     private static void show(Integer i) { System.out.println("    show(Integer) called"); }
     private static void show(int i)     { System.out.println("    show(int) called (no autoboxing needed)"); }
