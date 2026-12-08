@@ -211,7 +211,7 @@ private void setupPlayer() {
         if (p instanceof CPUCooler)  return new String[] {"Sockets", "Cooling", "Airflow", "RGB"};
         if (p instanceof PSU)        return new String[] {"Wattage", "Quality"};
         if (p instanceof PCCase)     return new String[] {"Case Size", "Max Board", "Airflow", "RGB"};
-        if (p instanceof Monitor)    return new String[] {"Size", "Refresh", "Quality"};
+        if (p instanceof Monitor)    return new String[] {"Size", "Max Res", "Refresh", "Quality"};
         if (p instanceof Mouse)      return new String[] {"DPI", "Quality", "RGB"};
         return new String[] {"Mechanical", "Quality", "RGB"};                        // Keyboard
     }
@@ -253,7 +253,7 @@ private void setupPlayer() {
         }
         if (p instanceof Monitor) {
             Monitor x = (Monitor) p;
-            return new String[] {x.getSizeInch() + "in", x.getRefreshHz() + "Hz", x.getQuality() + "/10"};
+            return new String[] {x.getSizeInch() + "in", x.getMaxResolution(), x.getRefreshHz() + "Hz", x.getQuality() + "/10"};
         }
         if (p instanceof Mouse) {
             Mouse x = (Mouse) p;
@@ -744,24 +744,34 @@ class Monitor extends Peripheral {
 
     private int sizeInch;
     private int refreshHz;
+    private String maxResolution; // "1080p", "1440p", or "4K"
 
     public Monitor(String name, double price, String brand, int quality, int sizeInch, int refreshHz) {
+        this(name, price, brand, quality, sizeInch, refreshHz, "1080p");
+    }
+
+    public Monitor(String name, double price, String brand, int quality, int sizeInch, int refreshHz, String maxResolution) {
         super(name, price, brand, quality);
         this.sizeInch = sizeInch;
         this.refreshHz = refreshHz;
+        this.maxResolution = maxResolution;
     }
 
-    public int getSizeInch()  { return sizeInch; }
-    public int getRefreshHz() { return refreshHz; }
+    public int getSizeInch()        { return sizeInch; }
+    public int getRefreshHz()       { return refreshHz; }
+    public String getMaxResolution() { return maxResolution; }
 
     @Override
     public String getType() { return "Monitor"; }
 
     @Override
-    public int getScore() { return Rateable.clamp(refreshHz / 2 + getQuality() * 3); }
+    public int getScore() {
+        int resBonus = maxResolution.equals("4K") ? 20 : (maxResolution.equals("1440p") ? 10 : 0);
+        return Rateable.clamp(refreshHz / 2 + getQuality() * 3 + resBonus);
+    }
 
     @Override
-    protected String extraInfo() { return " " + sizeInch + "in " + refreshHz + "Hz"; }
+    protected String extraInfo() { return " " + sizeInch + "in " + maxResolution + " " + refreshHz + "Hz"; }
 }
 
 class CPUCooler extends Part {
@@ -1064,32 +1074,45 @@ class Build {
     public String getBottleneckSummary() {
         Part cpuPart = slots[0];
         Part gpuPart = slots[3];
+        Part monPart = slots[7];
 
         if (!(cpuPart instanceof CPU) || !(gpuPart instanceof GPU)) {
             return "Bottleneck   : N/A (Missing CPU or GPU)";
         }
 
-        int cpuScore = cpuPart.getScore();
-        int gpuScore = gpuPart.getScore();
-        int maxScore = Math.max(cpuScore, gpuScore);
-        int minScore = Math.min(cpuScore, gpuScore);
+        String maxRes = (monPart instanceof Monitor) ? ((Monitor) monPart).getMaxResolution() : "1080p";
 
-        if (maxScore == 0) {
-            return "Bottleneck   : Balanced (0% est. bottleneck)";
+        double cpuEffective = cpuPart.getScore();
+        double gpuEffective = gpuPart.getScore();
+
+        // Higher max resolutions increase GPU workload and reduce CPU bottleneck pressure
+        if (maxRes.equals("1440p")) {
+            cpuEffective *= 1.12;
+            gpuEffective *= 0.90;
+        } else if (maxRes.equals("4K")) {
+            cpuEffective *= 1.25;
+            gpuEffective *= 0.78;
         }
 
-        double rawGapPercent = ((double) (maxScore - minScore) / maxScore) * 100.0;
+        double maxScore = Math.max(cpuEffective, gpuEffective);
+        double minScore = Math.min(cpuEffective, gpuEffective);
+
+        if (maxScore == 0) {
+            return "Bottleneck   : Balanced (0% est. bottleneck @ " + maxRes + ")";
+        }
+
+        double rawGapPercent = ((maxScore - minScore) / maxScore) * 100.0;
         int gapPercent = (int) Math.round(rawGapPercent);
 
         if (gapPercent <= 15) {
-            return String.format("Bottleneck   : Balanced (~%d%% est. variance — CPU %d vs GPU %d)",
-                    gapPercent, cpuScore, gpuScore);
-        } else if (cpuScore < gpuScore) {
-            return String.format("Bottleneck   : ~%d%% CPU Bottleneck (CPU %d vs GPU %d) — CPU may limit GPU",
-                    gapPercent, cpuScore, gpuScore);
+            return String.format("Bottleneck   : Balanced @ %s (~%d%% est. variance — CPU %d vs GPU %d)",
+                    maxRes, gapPercent, cpuPart.getScore(), gpuPart.getScore());
+        } else if (cpuEffective < gpuEffective) {
+            return String.format("Bottleneck   : ~%d%% CPU Bottleneck @ %s (CPU %d vs GPU %d) — CPU may limit GPU",
+                    gapPercent, maxRes, cpuPart.getScore(), gpuPart.getScore());
         } else {
-            return String.format("Bottleneck   : ~%d%% GPU Bottleneck (CPU %d vs GPU %d) — GPU may limit CPU",
-                    gapPercent, cpuScore, gpuScore);
+            return String.format("Bottleneck   : ~%d%% GPU Bottleneck @ %s (CPU %d vs GPU %d) — GPU may limit CPU",
+                    gapPercent, maxRes, cpuPart.getScore(), gpuPart.getScore());
         }
     }
 }
@@ -1101,18 +1124,43 @@ final class Catalog {
 
     public static Part[] getOptions(int type) {
         switch (type) {
-            case 0: // CPU
+            case 0: // CPU (Ryzen 9000, 7000, 5000, 3000 & 2000 AM4/AM5 + 7 Intel Processors)
                 return new Part[] {
-                   new CPU("Core i3-12100F", 4750, "Intel", "LGA1700", 4, 8, 58),
-                   new CPU("Ryzen 5 5500", 5200, "AMD", "AM4", 6, 12, 65),
-                   new CPU("Ryzen 5 5600", 6990, "AMD", "AM4", 6, 12, 65),
-                   new CPU("Core i5-12400F", 7200, "Intel", "LGA1700", 6, 12, 65),
-                   new CPU("Ryzen 5 7500F", 9295, "AMD", "AM5", 6, 12, 65),
-                   new CPU("Ryzen 7 5700X", 9500, "AMD", "AM4", 8, 16, 65),
-                   new CPU("Ryzen 5 9600X", 12250, "AMD", "AM5", 6, 12, 65),
-                   new CPU("Ryzen 7 7700", 13395, "AMD", "AM5", 8, 16, 65),
-                   new CPU("Ryzen 7 9700X", 16650, "AMD", "AM5", 8, 16, 65),
-                   new CPU("Ryzen 7 7800X3D", 19795, "AMD", "AM5", 8, 16, 120)
+                    // Ryzen 9000 Series (AM5)
+                    new CPU("Ryzen 9 9950X3D", 39995, "AMD", "AM5", 16, 32, 170),
+                    new CPU("Ryzen 7 9850X3D", 31500, "AMD", "AM5", 8, 16, 120),
+                    new CPU("Ryzen 7 9800X3D", 28500, "AMD", "AM5", 8, 16, 120),
+                    new CPU("Ryzen 7 9700X", 16650, "AMD", "AM5", 8, 16, 65),
+                    new CPU("Ryzen 5 9600X", 12250, "AMD", "AM5", 6, 12, 65),
+                    // Ryzen 7000 Series (AM5)
+                    new CPU("Ryzen 7 7800X3D", 19795, "AMD", "AM5", 8, 16, 120),
+                    new CPU("Ryzen 7 7700X", 16900, "AMD", "AM5", 8, 16, 105),
+                    new CPU("Ryzen 5 7600X", 12450, "AMD", "AM5", 6, 12, 105),
+                    new CPU("Ryzen 5 7500F", 9295, "AMD", "AM5", 6, 12, 65),
+                    // Ryzen 5000 Series (AM4)
+                    new CPU("Ryzen 7 5800X3D", 18500, "AMD", "AM4", 8, 16, 105),
+                    new CPU("Ryzen 7 5800X", 11200, "AMD", "AM4", 8, 16, 105),
+                    new CPU("Ryzen 7 5700X3D", 13800, "AMD", "AM4", 8, 16, 105),
+                    new CPU("Ryzen 7 5700X", 9500, "AMD", "AM4", 8, 16, 65),
+                    new CPU("Ryzen 7 5700G", 8900, "AMD", "AM4", 8, 16, 65),
+                    new CPU("Ryzen 5 5600X", 7650, "AMD", "AM4", 6, 12, 65),
+                    new CPU("Ryzen 5 5600", 6990, "AMD", "AM4", 6, 12, 65),
+                    new CPU("Ryzen 5 5600GT", 6850, "AMD", "AM4", 6, 12, 65),
+                    new CPU("Ryzen 5 5600G", 6750, "AMD", "AM4", 6, 12, 65),
+                    new CPU("Ryzen 5 5500", 5200, "AMD", "AM4", 6, 12, 65),
+                    // Ryzen 3000 & 2000 Series (AM4)
+                    new CPU("Ryzen 7 3700X", 8500, "AMD", "AM4", 8, 16, 65),
+                    new CPU("Ryzen 5 3600", 4600, "AMD", "AM4", 6, 12, 65),
+                    new CPU("Ryzen 5 2600", 3800, "AMD", "AM4", 6, 12, 65),
+                    // Intel Processors (7)
+                    new CPU("Core i5-14600KF", 14950, "Intel", "LGA1700", 14, 20, 125),
+                    new CPU("Core i5-14400F", 9800, "Intel", "LGA1700", 10, 16, 65),
+                    new CPU("Core i5-13400F", 10500, "Intel", "LGA1700", 10, 16, 65),
+                    new CPU("Core i5-12400F", 7200, "Intel", "LGA1700", 6, 12, 65),
+                    new CPU("Core i3-12100F", 4750, "Intel", "LGA1700", 4, 8, 58),
+                    new CPU("Core i5-11400F", 6200, "Intel", "LGA1200", 6, 12, 65),
+                    new CPU("Core i5-10400F", 5400, "Intel", "LGA1200", 6, 12, 65),
+                    new CPU("Core i5-9400", 4900, "Intel", "LGA1151", 6, 6, 65)
                 };
             case 1: // Motherboard
                 return new Part[] {
@@ -1140,18 +1188,44 @@ final class Catalog {
                     new RAM("XPG Lancer Blade 32GB 6000", 22799, "ADATA", "DDR5", 32, 6000, false, 8),
                     new RAM("Trident Z5 RGB 32GB 6000", 25500, "G.Skill", "DDR5", 32, 6000, true, 9)
                 };
-            case 3: // GPU
+            case 3: // GPU (30 Graphics Cards)
                 return new Part[] {
-                    new GPU("RX 580 8GB", 8140, "AMD", 8, 185),
-                    new GPU("RTX 3050 6GB", 12390, "Nvidia", 6, 70),
-                    new GPU("RX 6600 8GB", 12950, "AMD", 8, 132),
+                    // NVIDIA GeForce RTX 50 Series
+                    new GPU("RTX 5090 32GB", 145000, "NVIDIA", 32, 575),
+                    new GPU("RTX 5080 16GB", 74000, "NVIDIA", 16, 360),
+                    new GPU("RTX 5070 Ti 16GB", 58500, "NVIDIA", 16, 300),
+                    new GPU("RTX 5070 12GB", 47850, "NVIDIA", 12, 250),
+                    new GPU("RTX 5060 Ti 8GB", 34500, "NVIDIA", 8, 180),
+                    new GPU("RTX 5060 8GB", 22999, "NVIDIA", 8, 145),
+                    new GPU("RTX 5050 8GB", 17999, "NVIDIA", 8, 130),
+                    // NVIDIA GeForce RTX 40 Series
+                    new GPU("RTX 4070 12GB", 38500, "NVIDIA", 12, 200),
+                    new GPU("RTX 4060 Ti 16GB", 31900, "NVIDIA", 16, 165),
+                    new GPU("RTX 4060 8GB", 20500, "NVIDIA", 8, 115),
+                    // NVIDIA GeForce RTX 30 Series
+                    new GPU("RTX 3080 12GB", 28500, "NVIDIA", 12, 350),
+                    new GPU("RTX 3070 Ti 8GB", 21500, "NVIDIA", 8, 290),
+                    new GPU("RTX 3070 8GB", 18500, "NVIDIA", 8, 220),
+                    new GPU("RTX 3060 Ti 8GB", 16500, "NVIDIA", 8, 200),
+                    new GPU("RTX 3060 8GB", 14500, "NVIDIA", 8, 170),
+                    new GPU("RTX 3050 6GB", 12390, "NVIDIA", 6, 70),
+                    // NVIDIA GeForce RTX 20 & GTX 16/10 Series
+                    new GPU("RTX 2060 SUPER 8GB", 11800, "NVIDIA", 8, 175),
+                    new GPU("GTX 1660 SUPER 6GB", 9500, "NVIDIA", 6, 125),
+                    new GPU("GTX 1650 4GB", 7200, "NVIDIA", 4, 75),
+                    new GPU("GTX 1080 Ti 11GB", 14200, "NVIDIA", 11, 250),
+                    new GPU("GTX 1060 5GB", 6800, "NVIDIA", 5, 120),
+                    new GPU("GTX 1050 Ti 4GB", 5500, "NVIDIA", 4, 75),
+                    // AMD Radeon RX 9000 Series
+                    new GPU("RX 9070 XT 16GB", 52499, "AMD", 16, 304),
+                    new GPU("RX 9070 16GB", 45500, "AMD", 16, 220),
+                    new GPU("RX 9060 XT 8GB", 24999, "AMD", 8, 160),
+                    // AMD Radeon RX 7000, 6000, 5000 & 500 Series
                     new GPU("RX 7600 8GB", 20499, "AMD", 8, 165),
-                    new GPU("RTX 5060 Windforce 8GB", 22999, "Nvidia", 8, 145),
-                    new GPU("RTX 5060 Dual OC 8GB", 30900, "Nvidia", 8, 145),
-                    new GPU("RX 9060 XT Pulse 16GB", 32750, "AMD", 16, 160),
-                    new GPU("RTX 5060 Ti Twin X2 16GB", 48000, "Nvidia", 16, 180),
-                    new GPU("RTX 5070 Gaming OC 12GB", 47850, "Nvidia", 12, 250),
-                    new GPU("RX 9070 XT Pure 16GB", 52499, "AMD", 16, 304)
+                    new GPU("RX 6700 XT 12GB", 19500, "AMD", 12, 230),
+                    new GPU("RX 6600 8GB", 12950, "AMD", 8, 132),
+                    new GPU("RX 5700 XT 8GB", 10800, "AMD", 8, 225),
+                    new GPU("RX 580 8GB", 8140, "AMD", 8, 185)
                 };
             case 4: // Storage
                 return new Part[] {
@@ -1192,18 +1266,18 @@ final class Catalog {
                     new PCCase("Lancool 216", 6800, "Lian Li", "Mid Tower", "ATX", 9, false),
                     new PCCase("H9 Flow", 8500, "NZXT", "Mid Tower", "ATX", 8, false)
                 };
-            case 7: // Monitor
+            case 7: // Monitor (unchanged models with verified max resolution)
                 return new Part[] {
-                    new Monitor("22B2H 22in 60Hz", 3200, "AOC", 3, 22, 60),
-                    new Monitor("24B2XH 24in 75Hz", 4300, "AOC", 4, 24, 75),
-                    new Monitor("SA242Y E 24in 100Hz", 4800, "Acer", 5, 24, 100),
-                    new Monitor("A27i 27in 100Hz", 6800, "Xiaomi", 5, 27, 100),
-                    new Monitor("24G2SP 24in 165Hz", 8000, "AOC", 7, 24, 165),
-                    new Monitor("G274QPF-QD 27in QHD", 13000, "MSI", 8, 27, 170),
-                    new Monitor("Odyssey G5 27in QHD", 14500, "Samsung", 8, 27, 165),
-                    new Monitor("TUF VG27AQ3A 27in QHD", 15000, "ASUS", 8, 27, 180),
-                    new Monitor("27UP600 27in 4K", 16500, "LG", 8, 27, 60),
-                    new Monitor("M27Q X 27in QHD", 17500, "Gigabyte", 9, 27, 240)
+                    new Monitor("22B2H 22in 60Hz", 3200, "AOC", 3, 22, 60, "1080p"),
+                    new Monitor("24B2XH 24in 75Hz", 4300, "AOC", 4, 24, 75, "1080p"),
+                    new Monitor("SA242Y E 24in 100Hz", 4800, "Acer", 5, 24, 100, "1080p"),
+                    new Monitor("A27i 27in 100Hz", 6800, "Xiaomi", 5, 27, 100, "1080p"),
+                    new Monitor("24G2SP 24in 165Hz", 8000, "AOC", 7, 24, 165, "1080p"),
+                    new Monitor("G274QPF-QD 27in QHD", 13000, "MSI", 8, 27, 170, "1440p"),
+                    new Monitor("Odyssey G5 27in QHD", 14500, "Samsung", 8, 27, 165, "1440p"),
+                    new Monitor("TUF VG27AQ3A 27in QHD", 15000, "ASUS", 8, 27, 180, "1440p"),
+                    new Monitor("27UP600 27in 4K", 16500, "LG", 8, 27, 60, "4K"),
+                    new Monitor("M27Q X 27in QHD", 17500, "Gigabyte", 9, 27, 240, "1440p")
                 };
             case 8: // Mouse
                 return new Part[] {
