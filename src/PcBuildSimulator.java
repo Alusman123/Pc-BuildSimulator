@@ -31,7 +31,10 @@ public class PcBuildSimulator {
                     running = !finishBuild();
                     break;            
                 case 4:
-                    System.out.println("THANKYOU BOSSING BALIK KA!, " + player.getName() + "!");
+                    GameUtil.clearScreen();
+                    GameUtil.line("GAME OVER! ULIT KA NALANG BOSS", GameUtil.RED);
+                    System.out.println("  THANKYOU BOSSING BALIK KA!, " + player.getName() + "!");
+                    GameUtil.line();
                     running = false;
                     break;
                 default:
@@ -52,7 +55,7 @@ private void setupPlayer() {
     boolean valid = false;
 
     while (!valid) {
-        System.out.print("Set your budget -- 25k min :  ");
+        System.out.print("Set your budget -- " + GameUtil.formatMoney(MIN_BUDGET) + " min :  ");
         String text = input.nextLine().trim().toLowerCase().replace(",", "");
         System.out.println("--");
 
@@ -72,7 +75,7 @@ private void setupPlayer() {
                 valid = true;
             }
         } catch (NumberFormatException e) {
-            System.out.println("Invalid input! Please type numbers only 25000 or 25k");
+            System.out.println("Invalid input! Please type numbers only 20000 or 20k");
         }
     }
 
@@ -90,6 +93,7 @@ private void setupPlayer() {
         System.out.println("  2. Show my build");
         System.out.println("  3. Done Building");
         System.out.println("  4. Quit");
+        System.out.println("  5. Concept Demo");
     }
 
      private void pickPart() {
@@ -151,8 +155,16 @@ private void setupPlayer() {
             } catch (BudgetException e) {
                 System.out.println("\n" + GameUtil.RED + "NOT ENOUGH BUDGET: " + GameUtil.formatMoney(e.getShortBy())
                         + ". Part not added." + GameUtil.RESET);
+                return false;
             }
         }
+    }
+
+    private String truncate(String text, int maxLen) {
+        if (text == null || text.length() <= maxLen) {
+            return text;
+        }
+        return text.substring(0, maxLen - 3) + "...";
     }
 
     private void printShopTable(Part[] options) {
@@ -173,7 +185,7 @@ private void setupPlayer() {
             String[] values = columnValues(p);
             rows[i + 1][0] = (i + 1) + ".";
             rows[i + 1][1] = p.getBrand();
-            rows[i + 1][2] = p.getName();
+            rows[i + 1][2] = truncate(p.getName(), 24);
             for (int c = 0; c < values.length; c++) {
                 rows[i + 1][3 + c] = values[c];
             }
@@ -200,7 +212,7 @@ private void setupPlayer() {
         StringBuilder sb = new StringBuilder("  ");
         int last = row.length - 1;
         for (int c = 0; c < row.length; c++) {
-            String format = (c == last) ? "%" + widths[c] + "s" : "%-" + widths[c] + "s";
+            String format = "%-" + widths[c] + "s";
             sb.append(String.format(format, row[c]));
             if (c < last) {
                 sb.append("  ");
@@ -1021,6 +1033,13 @@ class Build {
         totalHistory.add(newTotal);            // autoboxing: double -> Double
     }
 
+    public void removePart(int slot) {
+        if (slot >= 0 && slot < slots.length && slots[slot] != null) {
+            slots[slot] = null;
+            totalHistory.add(getTotalPrice());
+        }
+    }
+
     private void checkPower(int slot, Part newPart) throws IncompatibleException {
         int watts = Powered.BASE_WATTS;
         PSU psu = null;
@@ -1439,7 +1458,7 @@ final class Catalog {
                     new Keyboard("G Pro X", 6500, "Logitech", 9, true, true),
                     new Keyboard("60HE", 10500, "Wooting", 10, true, false)
                 };
-            default: // slot 10 = CPU Cooler
+            default:
                 return new Part[] {
                     new CPUCooler("AG200", 700, "DeepCool", "AM4/AM5/LGA1700", 100, 4, false),
                     new CPUCooler("Assassin X 120 R SE", 1000, "Thermalright", "AM4/AM5/LGA1700", 180, 6, false),
