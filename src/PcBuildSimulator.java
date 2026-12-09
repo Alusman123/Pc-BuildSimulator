@@ -13,7 +13,7 @@ public class PcBuildSimulator {
     }
 
     public void start() {
-        GameUtil.line("PC BUILD SIMULATOR");
+        GameUtil.line("PC BUILD SIMULATOR", GameUtil.GOLD);
         setupPlayer();
 
         boolean running = true;
@@ -31,7 +31,7 @@ public class PcBuildSimulator {
                     running = !finishBuild();
                     break;            
                 case 4:
-                    System.out.println("Solid yung Build Bossing!!, " + player.getName() + "!");
+                    System.out.println("THANKYOU BOSSING BALIK KA!, " + player.getName() + "!");
                     running = false;
                     break;
                 default:
@@ -52,12 +52,12 @@ private void setupPlayer() {
     boolean valid = false;
 
     while (!valid) {
-        System.out.print("Set your budget: ");
+        System.out.print("Set your budget -- 25k min :  ");
         String text = input.nextLine().trim().toLowerCase().replace(",", "");
         System.out.println("--");
 
         try {
-            // "29k" becomes 29000
+
             if (text.endsWith("k")) {
                 budget = Double.parseDouble(text.substring(0, text.length() - 1)) * 1000;
             } else {
@@ -72,7 +72,7 @@ private void setupPlayer() {
                 valid = true;
             }
         } catch (NumberFormatException e) {
-            System.out.println("Invalid input! Please type numbers only 10000 or 10k");
+            System.out.println("Invalid input! Please type numbers only 25000 or 25k");
         }
     }
 
@@ -80,7 +80,7 @@ private void setupPlayer() {
     player.setBudget(budget);
     build = new Build(player.getBudget());
     System.out.println("Welcome Bossing!, " + player.getName() + "! Budget: "
-            + GameUtil.formatMoney(player.getBudget()));
+            + GameUtil.GREEN + GameUtil.formatMoney(player.getBudget()) + GameUtil.RESET);
 }
 
     private void showMainMenu() {
@@ -112,16 +112,28 @@ private void setupPlayer() {
             }
             slot = nextEmptySlot(slot);
         }
+        showAddedParts();
         System.out.println("\n  All " + Build.TOTAL_SLOTS + " parts are chosen! Pick 3. Done Building to see your score.");
     }
 
 
+    private void showAddedParts() {
+        GameUtil.clearScreen();
+        for (int i = 0; i < Build.TOTAL_SLOTS; i++) {
+            Part done = build.getPart(i);
+            if (done != null) {
+                System.out.println("  " + GameUtil.GREEN + "PART ADDED: " + done.describe() + GameUtil.RESET);
+            }
+        }
+    }
+
     private boolean chooseForSlot(int slot) {
         Part[] options = Catalog.getOptions(slot);
+        showAddedParts();
         while (true) {
             System.out.println();
             System.out.println("  Choose your " + Build.TYPE_NAMES[slot].toUpperCase()
-                    + "   (Budget left: " + GameUtil.formatMoney(build.getRemaining()) + ")");
+                    + "   (Budget left: " + GameUtil.GREEN + GameUtil.formatMoney(build.getRemaining()) + GameUtil.RESET + ")");
             printShopTable(options);
             System.out.println();
             int pick = GameUtil.readInt(input, "Choose a part (0 = back to menu): ", 0, options.length);
@@ -132,21 +144,20 @@ private void setupPlayer() {
 
             try {
                 build.addPart(slot, chosen);
-                System.out.println("\n  PART ADDED: " + chosen.describe());
+                System.out.println("\n" + GameUtil.GREEN + "PART ADDED: " + chosen.describe() + GameUtil.RESET);
                 return true;
             } catch (IncompatibleException e) {
-                System.out.println("\n  NOT COMPATIBLE: " + e.getMessage() + " Please choose another part.");
+                System.out.println("\n" + GameUtil.RED + "NOT COMPATIBLE: " + e.getMessage() + " Please choose another part." + GameUtil.RESET);
             } catch (BudgetException e) {
-                System.out.println("\n  NOT ENOUGH BUDGET: " + GameUtil.formatMoney(e.getShortBy())
-                        + ". Part not added.");
+                System.out.println("\n" + GameUtil.RED + "NOT ENOUGH BUDGET: " + GameUtil.formatMoney(e.getShortBy())
+                        + ". Part not added." + GameUtil.RESET);
             }
         }
     }
 
-    // ---------- LAYOUT ONLY: the shop table (each part type has its own columns) ----------
     private void printShopTable(Part[] options) {
         String[] titles = columnTitles(options[0]);
-        int cols = titles.length + 4;                       // No. + Brand + Name + details + Price
+        int cols = titles.length + 4;
         String[][] rows = new String[options.length + 1][cols];
 
         rows[0][0] = "No.";
@@ -213,7 +224,7 @@ private void setupPlayer() {
         if (p instanceof PCCase)     return new String[] {"Case Size", "Max Board", "Airflow", "RGB"};
         if (p instanceof Monitor)    return new String[] {"Size", "Max Res", "Refresh", "Quality"};
         if (p instanceof Mouse)      return new String[] {"DPI", "Quality", "RGB"};
-        return new String[] {"Mechanical", "Quality", "RGB"};                        // Keyboard
+        return new String[] {"Mechanical", "Quality", "RGB"};
     }
 
     private String[] columnValues(Part p) {
@@ -278,20 +289,37 @@ private void setupPlayer() {
     }
 
     private void showBuild() {
-        GameUtil.line("YOUR BUILD");
+        GameUtil.line("YOUR BUILD");          
         printParts();
-        System.out.println("  Build Cost : " + GameUtil.formatMoney(build.getTotalPrice()));
+        System.out.println("  Build Cost : " + GameUtil.YELLOW + GameUtil.formatMoney(build.getTotalPrice()) + GameUtil.RESET);
         System.out.println("  Budget left : " + GameUtil.formatMoney(build.getRemaining()));
         System.out.println("  Watts Used   : " + build.getTotalWatts() + "W");
     }
 
+    private String detailOf(Part p) {
+        return p.describe().substring(p.getType().length() + 2);   // remove "CPU: " at the front
+    }
+
     private void printParts() {
+        int detailWidth = 7;
+        for (int i = 0; i < Build.TOTAL_SLOTS; i++) {
+            Part p = build.getPart(i);
+            if (p != null) {
+                detailWidth = Math.max(detailWidth, detailOf(p).length());
+            }
+        }
+
+        System.out.printf("  %-7s %-11s %-" + detailWidth + "s  %11s%n", "Rating", "Part", "Details", "Price");
+        System.out.println("  " + GameUtil.repeat('-', 7 + 1 + 11 + 1 + detailWidth + 2 + 11));
+
         for (int i = 0; i < Build.TOTAL_SLOTS; i++) {
             Part p = build.getPart(i);
             if (p == null) {
-                System.out.println("  " + Build.TYPE_NAMES[i] + ": (not chosen)");
+                System.out.printf("  %-7s %-11s %s%n", "", Build.TYPE_NAMES[i], "(not chosen)");
             } else {
-                System.out.println("  " + p.stars() + " " + p);
+                System.out.printf("  %s%-7s %-11s %-" + detailWidth + "s  %11s%s%n",
+                        GameUtil.LIGHT_BLUE, p.stars(), p.getType(), detailOf(p),
+                        GameUtil.formatMoney(p.getPrice()), GameUtil.RESET);
             }
         }
     }
@@ -300,17 +328,20 @@ private void setupPlayer() {
         if (!build.isComplete()) {
             ArrayList<String> missing = build.getMissingTypes();
             System.out.println("Your build is not complete. Missing parts: " + missing);
-            return false;                                    // back to main menu
+            return false;
         }
         GameUtil.line("FINAL BUILD - " + player.getName());
         printParts();
         BuildScore score = build.calculateScore();
         System.out.println();
-        System.out.println("  Build Cost : " + GameUtil.formatMoney(build.getTotalPrice()));
+        System.out.println("  Build Cost : " + GameUtil.YELLOW + GameUtil.formatMoney(build.getTotalPrice()) + GameUtil.RESET);
         System.out.println("  Watts Used   : " + build.getTotalWatts() + "W");
         System.out.println("  Performance  : " + score.getPartScore() + " / " + Rateable.MAX_SCORE);
         System.out.println("  Money Saved  : +" + score.getBonus());
-        System.out.println("  Build Rating : " + score.getTotal() + "  Rate " + score.getRank());
+        String ratingColor = score.getTotal() >= 70 ? GameUtil.ORANGE
+                : (score.getTotal() >= 55 ? GameUtil.GREEN : GameUtil.PINK);
+        System.out.println("  " + ratingColor + "Build Rating : " + score.getTotal()
+                + "  Rate " + score.getRank() + GameUtil.RESET);
         System.out.println("  " + build.getBottleneckSummary());
         return true;
     }
@@ -338,7 +369,7 @@ interface Rateable {
         return "[" + GameUtil.repeat('*', filled) + GameUtil.repeat('-', 5 - filled) + "]";
     }
 
-    static int clamp(int score) {           // static method: call with Rateable.clamp(...)
+    static int clamp(int score) {
         return Math.max(0, Math.min(MAX_SCORE, score));
     }
 }
@@ -363,7 +394,6 @@ class IncompatibleException extends Exception {
     }
 }
 
-// ============ BudgetException ============
 class BudgetException extends Exception {
     private final double shortBy;
 
@@ -421,7 +451,7 @@ abstract class Part implements Sellable, Rateable {
         return discounted;
     }
 
-    public boolean isBudgetFriendly() {        // boolean getters start with "is"
+    public boolean isBudgetFriendly() {
         return price < 3000;
     }
     protected String extraInfo() {
@@ -462,7 +492,7 @@ abstract class PoweredPart extends Part implements Powered {
     private int watts;
 
     public PoweredPart(String name, double price, String brand, int watts) {
-        super(name, price, brand);             // super() must be the first statement
+        super(name, price, brand);
         this.watts = watts;
     }
 
@@ -537,7 +567,7 @@ class Motherboard extends Part {
 
     private String socket;
     private String ramType;
-    private String formFactor;     // "ATX" or "mATX"
+    private String formFactor;
 
     public Motherboard(String name, double price, String brand,
                        String socket, String ramType, String formFactor) {
@@ -691,8 +721,8 @@ class Storage extends Part {
 
 class PCCase extends Part {
 
-    private String formFactor;  // case size: "Micro Tower" or "Mid Tower"
-    private String maxForm;     // biggest board it fits: "ATX" or "mATX"
+    private String formFactor;  
+    private String maxForm;     
     private int airflow;        // 1 to 10
     private boolean rgb;
 
@@ -714,7 +744,7 @@ class PCCase extends Part {
         if (boardForm.equals("ATX")) {
             return maxForm.equals("ATX");
         }
-        return true;            // an mATX board fits in any case
+        return true;
     }
 
     @Override
@@ -776,7 +806,7 @@ class Monitor extends Peripheral {
 
 class CPUCooler extends Part {
 
-    private String sockets;     // supported sockets, example "AM4/AM5/LGA1700"
+    private String sockets;     
     private int watts;          // how much CPU heat it can cool
     private int airflow;        // 1 to 10
     private boolean rgb;
@@ -794,8 +824,6 @@ class CPUCooler extends Part {
     public int getWatts()      { return watts; }
     public int getAirflow()    { return airflow; }
     public boolean isRgb()     { return rgb; }
-
-    /** Checks if this cooler works with the CPU. */
     public void check(CPU cpu) throws IncompatibleException {
         if (!sockets.contains(cpu.getSocket())) {
             throw new IncompatibleException("This cooler does not support socket " + cpu.getSocket() + ".");
@@ -1080,39 +1108,157 @@ class Build {
             return "Bottleneck   : N/A (Missing CPU or GPU)";
         }
 
-        String maxRes = (monPart instanceof Monitor) ? ((Monitor) monPart).getMaxResolution() : "1080p";
-
-        double cpuEffective = cpuPart.getScore();
-        double gpuEffective = gpuPart.getScore();
-
-        if (maxRes.equals("1440p")) {
-            cpuEffective *= 1.12;
-            gpuEffective *= 0.90;
-        } else if (maxRes.equals("4K")) {
-            cpuEffective *= 1.25;
-            gpuEffective *= 0.78;
+        String res = "1080p";
+        int hz = 60;
+        if (monPart instanceof Monitor) {
+            res = ((Monitor) monPart).getMaxResolution();
+            hz = ((Monitor) monPart).getRefreshHz();
         }
 
-        double maxScore = Math.max(cpuEffective, gpuEffective);
-        double minScore = Math.min(cpuEffective, gpuEffective);
+        int cpuFps = Benchmark.cpuFps(cpuPart);              // what the CPU can feed
+        int gpuFps = Benchmark.gpuFps((GPU) gpuPart, res);   // what the GPU can draw at this resolution
+        int fps = Math.min(cpuFps, gpuFps);
+        int high = Math.max(cpuFps, gpuFps);
+        int gap = (int) Math.round((high - fps) * 100.0 / high);
 
-        if (maxScore == 0) {
-            return "Bottleneck   : Balanced (0% est. bottleneck @ " + maxRes + ")";
-        }
-
-        double rawGapPercent = ((maxScore - minScore) / maxScore) * 100.0;
-        int gapPercent = (int) Math.round(rawGapPercent);
-
-        if (gapPercent <= 15) {
-            return String.format("Bottleneck   : Balanced @ %s (~%d%% est. variance — CPU %d vs GPU %d)",
-                    maxRes, gapPercent, cpuPart.getScore(), gpuPart.getScore());
-        } else if (cpuEffective < gpuEffective) {
-            return String.format("Bottleneck   : ~%d%% CPU Bottleneck @ %s (CPU %d vs GPU %d) — CPU may limit GPU",
-                    gapPercent, maxRes, cpuPart.getScore(), gpuPart.getScore());
+        String verdict;
+        if (fps >= hz) {
+            verdict = "Your screen is the limit (PC is faster than " + hz + "Hz)";
+        } else if (gap <= 10) {
+            verdict = "Balanced (good match)";
+        } else if (cpuFps < gpuFps) {
+            verdict = (gap <= 25 ? "Small" : "Big") + " CPU bottleneck (GPU wastes " + gap + "%)";
         } else {
-            return String.format("Bottleneck   : ~%d%% GPU Bottleneck @ %s (CPU %d vs GPU %d) — GPU may limit CPU",
-                    gapPercent, maxRes, cpuPart.getScore(), gpuPart.getScore());
+            verdict = (gap <= 35 ? "GPU-limited, normal for gaming" : "Big GPU bottleneck")
+                    + " (CPU " + gap + "% unused)";
         }
+
+        int shown = Math.min(fps, hz);
+        int screenPct = (int) Math.round(shown * 100.0 / hz);
+
+        boolean bottleneck = (fps < hz) && (gap > 10);
+        String resultColor = bottleneck ? GameUtil.RED : GameUtil.GREEN;
+
+        return "Bottleneck Check @ " + res + " " + hz + "Hz\n"
+             + "  " + GameUtil.GREEN + String.format("CPU can give : %4d FPS  ", cpuFps)
+             + GameUtil.YELLOW + Benchmark.bar(cpuFps, high) + GameUtil.RESET + "\n"
+             + "  " + GameUtil.GREEN + String.format("GPU can give : %4d FPS  ", gpuFps)
+             + GameUtil.YELLOW + Benchmark.bar(gpuFps, high) + GameUtil.RESET + "\n"
+             + "  " + resultColor + "Result       : " + verdict + GameUtil.RESET + "\n"
+             + "  " + GameUtil.CYAN + "Your PC gives: ~" + fps + " FPS (" + screenPct + "% of your " + hz + "Hz screen)"
+             + GameUtil.RESET;
+    }
+}
+
+final class Benchmark {
+
+    private Benchmark() {
+    }
+
+    private static final double CPU_FPS_PER_POINT = 2.6;
+    private static final double GPU_FPS_PER_POINT = 0.95;
+
+    public static int cpuIndex(Part cpu) {
+        switch (cpu.getName()) {
+            case "Ryzen 9 9950X3D":  return 98;
+            case "Ryzen 7 9850X3D":  return 105;
+            case "Ryzen 7 9800X3D":  return 100;
+            case "Ryzen 7 9700X":    return 76;
+            case "Ryzen 5 9600X":    return 72;
+            case "Ryzen 7 7800X3D":  return 88;
+            case "Ryzen 7 7700X":    return 71;
+            case "Ryzen 5 7600X":    return 67;
+            case "Ryzen 5 7500F":    return 62;
+            case "Ryzen 7 5800X3D":  return 68;
+            case "Ryzen 7 5800X":    return 54;
+            case "Ryzen 7 5700X3D":  return 63;
+            case "Ryzen 7 5700X":    return 51;
+            case "Ryzen 7 5700G":    return 45;
+            case "Ryzen 5 5600X":    return 50;
+            case "Ryzen 5 5600":     return 48;
+            case "Ryzen 5 5600GT":   return 45;
+            case "Ryzen 5 5600G":    return 42;
+            case "Ryzen 5 5500":     return 40;
+            case "Ryzen 7 3700X":    return 38;
+            case "Ryzen 5 3600":     return 34;
+            case "Ryzen 5 2600":     return 26;
+            case "Core i5-14600KF":  return 76;
+            case "Core i5-14400F":   return 60;
+            case "Core i5-13400F":   return 56;
+            case "Core i5-12400F":   return 49;
+            case "Core i3-12100F":   return 40;
+            case "Core i5-11400F":   return 42;
+            case "Core i5-10400F":   return 34;
+            case "Core i5-9400":     return 28;
+            default:                 return cpu.getScore() / 2;
+        }
+    }
+
+    public static int gpuIndex(Part gpu) {
+        switch (gpu.getName()) {
+            case "RTX 5090 32GB":       return 450;
+            case "RTX 5080 16GB":       return 290;
+            case "RTX 5070 Ti 16GB":    return 250;
+            case "RTX 5070 12GB":       return 200;
+            case "RTX 5060 Ti 8GB":     return 138;
+            case "RTX 5060 8GB":        return 118;
+            case "RTX 5050 8GB":        return 88;
+            case "RTX 4070 12GB":       return 165;
+            case "RTX 4060 Ti 16GB":    return 122;
+            case "RTX 4060 8GB":        return 100;
+            case "RTX 3080 12GB":       return 152;
+            case "RTX 3070 Ti 8GB":     return 132;
+            case "RTX 3070 8GB":        return 120;
+            case "RTX 3060 Ti 8GB":     return 113;
+            case "RTX 3060 8GB":        return 82;
+            case "RTX 3050 6GB":        return 52;
+            case "RTX 2060 SUPER 8GB":  return 84;
+            case "GTX 1660 SUPER 6GB":  return 62;
+            case "GTX 1650 4GB":        return 38;
+            case "GTX 1080 Ti 11GB":    return 90;
+            case "GTX 1060 5GB":        return 40;
+            case "GTX 1050 Ti 4GB":     return 26;
+            case "RX 9070 XT 16GB":     return 235;
+            case "RX 9070 16GB":        return 205;
+            case "RX 9060 XT 8GB":      return 132;
+            case "RX 7600 8GB":         return 95;
+            case "RX 6700 XT 12GB":     return 118;
+            case "RX 6600 8GB":         return 78;
+            case "RX 5700 XT 8GB":      return 74;
+            case "RX 580 8GB":          return 42;
+            default:                    return gpu.getScore();
+        }
+    }
+
+    private static double resolutionFactor(String res) {
+        if (res.equals("4K"))    return 0.42;
+        if (res.equals("1440p")) return 0.70;
+        return 1.0;
+    }
+
+    private static double vramFactor(int vramGb, String res) {
+        if (res.equals("4K")) {
+            if (vramGb <= 8)  return 0.65;
+            if (vramGb <= 12) return 0.90;
+        } else if (res.equals("1440p")) {
+            if (vramGb <= 4)  return 0.75;
+            if (vramGb <= 6)  return 0.90;
+        }
+        return 1.0;
+    }
+
+    public static int cpuFps(Part cpu) {
+        return (int) Math.round(cpuIndex(cpu) * CPU_FPS_PER_POINT);
+    }
+
+    public static int gpuFps(GPU gpu, String res) {
+        return (int) Math.round(gpuIndex(gpu) * GPU_FPS_PER_POINT
+                * resolutionFactor(res) * vramFactor(gpu.getVramGb(), res));
+    }
+
+    public static String bar(int value, int max) {
+        int filled = (int) Math.round(value * 20.0 / max);
+        return "[" + GameUtil.repeat('#', filled) + GameUtil.repeat('-', 20 - filled) + "]";
     }
 }
 
@@ -1311,8 +1457,18 @@ final class Catalog {
 }
 
 final class GameUtil {
+    public static final String RED    = "\033[31m";
+    public static final String GREEN  = "\033[32m";
+    public static final String YELLOW = "\033[33m";
+    public static final String RESET  = "\033[0m";
+    public static final String GOLD   = "\033[38;5;220m";
+    public static final String CYAN   = "\033[36m";
+    public static final String LIGHT_BLUE = "\033[96m";
+    public static final String ORANGE = "\033[38;5;208m";
+    public static final String PINK   = "\033[38;5;213m";
 
-    private GameUtil() {                       // utility class: nobody creates an object
+
+    private GameUtil() {
     }
 
     public static String repeat(char c, int times) {
@@ -1328,11 +1484,26 @@ final class GameUtil {
     }
 
     public static void line(String title) {
+
+
     line();
     int spaces = (WIDTH - title.length()) / 2;
     System.out.println(repeat(' ', spaces) + title);
     line();
 }
+
+    public static void line(String title, String color) {
+        line();
+        int spaces = (WIDTH - title.length()) / 2;
+        System.out.println(repeat(' ', spaces) + color + title + GameUtil.RESET);
+        line();
+    }
+
+    public static void clearScreen() {
+        System.out.print("\033[H\033[2J");
+        System.out.flush();
+    } 
+
     public static String formatMoney(double amount) {
         return "PHP " + String.format("%,.0f", amount);
     }
@@ -1360,8 +1531,8 @@ final class GameUtil {
                     return value;
                 }
             } catch (NumberFormatException e) {
-                // fall through to the message below
             }
+
             System.out.println("  Please enter a number from " + min + " to " + max + ".");
         }
     }
@@ -1428,15 +1599,15 @@ final class ConceptDemo {
                 + " / " + full.getName() + " " + full.getBudget());
 
         System.out.println("5. Encapsulation + immutable class");
-        BuildScore fixed = new BuildScore(80, 5);       // no setters exist
+        BuildScore fixed = new BuildScore(80, 5);
         System.out.println("    BuildScore total = " + fixed.getTotal() + ", rank " + fixed.getRank());
 
         System.out.println("6. Inheritance, Object class, final method, super");
         Part gpu = Catalog.getOptions(3)[1];
-        System.out.println("    " + gpu.describe());    // GPU.describe() calls super.describe()
+        System.out.println("    " + gpu.describe());
         System.out.println("    brand (final method) = " + gpu.getBrand());
         System.out.println("    label (package-private) = " + gpu.label());
-        Object asObject = gpu;                          // every class inherits from Object
+        Object asObject = gpu;
         System.out.println("    equals(self) = " + asObject.equals(gpu));
 
         System.out.println("7. Abstract class + interfaces");
@@ -1453,8 +1624,8 @@ final class ConceptDemo {
         }
 
         System.out.println("9. Upcasting, downcasting, ClassCastException");
-        Part upcast = gpu;                              // upcasting (automatic)
-        GPU downcast = (GPU) upcast;                    // downcasting (explicit, safe)
+        Part upcast = gpu;
+        GPU downcast = (GPU) upcast;
         System.out.println("    downcast VRAM = " + downcast.getVramGb() + "GB");
         try {
             CPU wrong = (CPU) upcast;
