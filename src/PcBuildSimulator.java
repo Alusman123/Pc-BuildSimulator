@@ -1532,7 +1532,7 @@ final class GameUtil {
     }
 
     public static double applyDiscount(double price) {
-        price = price * 0.90;                  // changes only the local copy
+        price = price * 0.90;
         return price;
     }
 
